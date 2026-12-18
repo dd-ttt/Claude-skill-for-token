@@ -55,3 +55,19 @@ mkdir -p ~/.claude/skills && cp -r orchestratore-token ~/.claude/skills/
 Per ottenere il risparmio completo installa anche `risparmio-crediti`.
 
 **Agenti + skill in un colpo solo:** `install.ps1` su Windows (`powershell -ExecutionPolicy Bypass -File .\install.ps1`) oppure `./install.sh` su macOS/Linux. Poi avvia la dashboard con `node dashboard/server.mjs "<cartella del progetto>"` e apri http://127.0.0.1:4317.
+
+## Roadmap (dopo il test su Windows)
+
+| Priorità | Cosa |
+|---|---|
+| **P2** | Registro unico dei passaggi di consegne tra agenti; rotazione automatica delle sessioni anti-cache; hook per vedere anche le sessioni aperte dal terminale. |
+| **P2** | **Ufficio virtuale, vista base:** una seconda vista della dashboard, in stile isometrico (3D dall'alto inclinato, come un mini diorama). È fatta in HTML/CSS/SVG puro dentro `index.html`, senza librerie esterne. Contiene 4 mini-personaggi alle loro scrivanie (`[CAPO]`, `[SCOUT]`, `[DEV]`, `[QA]`), con una nuvoletta `(...)` quando lavorano e una bolla gialla `(?)` quando aspettano una tua risposta o conferma. Cliccando sul personaggio o sulla bolla si apre la sua chat con il cursore già nella casella. |
+| **P3** | **Ufficio virtuale, animazioni:** il personaggio va alla scrivania del collega quando gli passa un task e torna indietro con il risultato, più gli ultimi ritocchi grafici. |
+| **P3** | Cronologia salvata, grafico dei consumi, tema grafico. |
+
+Note tecniche sull'Ufficio virtuale:
+- Usa gli eventi che il server già invia, quindi non costa token in più:
+  - `status` accende la nuvoletta;
+  - `handoff-out` e `handoff-back` fanno partire gli spostamenti tra le scrivanie;
+  - `log` alimenta la chat.
+- Per la bolla `(?)` serve un piccolo segnale in più dal server: «turno finito con una domanda per te», ad esempio quando il Capo mostra il piano e chiede conferma.
