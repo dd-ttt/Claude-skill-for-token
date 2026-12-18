@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ufficio agenti</title>
+<style>
+  :root { --bg:#f6f5f1; --card:#fff; --ink:#1d1d1b; --mute:#6b6a65; --line:#e3e1da; --accent:#c4622d;
+          --alta:#2f7d4f; --media:#b7791f; --critica:#b83232; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#1b1a18; --card:#25241f; --ink:#ecebe6; --mute:#a3a198; --line:#3a3832; } }
+  * { box-sizing:border-box; }
+  body { margin:0; font:14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; background:var(--bg); color:var(--ink); height:100vh; display:flex; flex-direction:column; }
+  header { display:flex; flex-wrap:wrap; gap:12px 20px; align-items:center; padding:10px 16px; border-bottom:1px solid var(--line); }
+  h1 { font-size:16px; margin:0; font-weight:650; }
+  .mode { font-weight:700; padding:3px 10px; border-radius:99px; color:#fff; }
+  .mode.ALTA { background:var(--alta); } .mode.MEDIA { background:var(--media); } .mode.CRITICA { background:var(--critica); }
+  .meta { color:var(--mute); font-size:13px; }
+  header label { font-size:13px; color:var(--mute); }
+  header input { width:52px; padding:3px 5px; border:1px solid var(--line); border-radius:6px; background:var(--card); color:var(--ink); }
+  button { font:inherit; font-size:13px; padding:4px 10px; border:1px solid var(--line); border-radius:6px; background:var(--card); color:var(--ink); cursor:pointer; }
+  button.primary { background:var(--accent); border-color:var(--accent); color:#fff; }
+  button:disabled { opacity:.5; cursor:default; }
+  main { flex:1; display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); grid-template-rows:1fr 1fr; gap:12px; padding:12px; min-height:0; }
+  .panel { background:var(--card); border:1px solid var(--line); border-radius:10px; display:flex; flex-direction:column; min-height:0; }
+  .top { display:flex; align-items:center; gap:10px; padding:8px 12px; border-bottom:1px solid var(--line); flex-wrap:wrap; }
+  .name { font-weight:700; letter-spacing:.02em; }
+  .dot { width:9px; height:9px; border-radius:50%; background:#9a988f; }
+  .dot.on { background:var(--accent); animation:pulse 1.2s infinite; }
+  @keyframes pulse { 50% { opacity:.35; } }
+  .status { font-size:13px; color:var(--mute); }
+  .top select { margin-left:auto; font-size:12px; border:1px solid var(--line); border-radius:6px; background:var(--card); color:var(--ink); }
+  .stats { font-size:12px; color:var(--mute); padding:4px 12px; border-bottom:1px solid var(--line); font-variant-numeric:tabular-nums; }
+  .warn { background:#fff3cd; color:#6b4e00; font-size:12px; padding:4px 12px; display:none; }
+  .warn.show { display:block; }
+  .log { flex:1; overflow-y:auto; padding:8px 12px; min-height:0; }
+  .e { margin:0 0 6px; white-space:pre-wrap; word-break:break-word; }
+  .e .k { font-size:11px; font-weight:650; text-transform:uppercase; letter-spacing:.04em; color:var(--mute); margin-right:6px; }
+  .e.me { color:var(--accent); }
+  .e.think { color:var(--mute); font-style:italic; }
+  .e.tool { font-family:ui-monospace, Consolas, monospace; font-size:12px; color:var(--mute); }
+  .e.handoff-in, .e.handoff-out, .e.handoff-back { border-left:3px solid var(--accent); padding-left:8px; }
+  .e.error { color:var(--critica); }
+  .e.sys { color:var(--mute); font-size:12px; }
+  .live { padding:4px 12px; font-size:13px; color:var(--mute); white-space:pre-wrap; max-height:5.5em; overflow:hidden; border-top:1px dashed var(--line); display:none; }
+  .live.show { display:block; }
+  form { display:flex; gap:6px; padding:8px; border-top:1px solid var(--line); }
+  textarea { flex:1; min-width:0; resize:none; height:38px; font:inherit; padding:6px 8px; border:1px solid var(--line); border-radius:6px; background:var(--bg); color:var(--ink); }
+  #err { color:var(--critica); font-size:13px; }
+  /* Ufficio virtuale */
+  #office { display:none; padding:8px 12px 0; }
+  body.office #office { display:block; }
+  body.office main { grid-template-columns:repeat(4, minmax(0, 1fr)); grid-template-rows:1fr; }
+  #office svg { display:block; width:100%; height:44vh; min-height:260px; }
+  .floor-a { fill:#e9e2d4; } .floor-b { fill:#e1d8c7; } .wall-l { fill:#d9cdb8; } .wall-r { fill:#cfc1a8; }
+  @media (prefers-color-scheme: dark) { .floor-a { fill:#3a362f; } .floor-b { fill:#34302a; } .wall-l { fill:#2e2b25; } .wall-r { fill:#28251f; } }
+  .desk-top { fill:#b98b5e; } .desk-l { fill:#9a7049; } .desk-r { fill:#85603e; }
+  .screen { fill:#2b2f36; } .screen-on { fill:#7fc8ff; }
+  .tag { font:700 12px system-ui, sans-serif; fill:var(--ink); text-anchor:middle; }
+  .tag-sub { font:11px system-ui, sans-serif; fill:var(--mute); text-anchor:middle; }
+  .actor { cursor:pointer; }
+  .actor:hover .skin { stroke:var(--accent); stroke-width:2; }
+  .bob { transition:transform .25s; }
+  .actor.seated .bob { transform:translateY(7px); }
+  .actor.walking .bob { animation:bob .36s infinite; }
+  @keyframes bob { 50% { transform:translateY(-3px); } }
+  .think, .ask { display:none; }
+  .actor.thinking .think, .actor.asking .ask { display:inline; }
+  .think circle.d { animation:blink 1.2s infinite; } .think circle.d2 { animation-delay:.2s; } .think circle.d3 { animation-delay:.4s; }
+  @keyframes blink { 0%, 100% { opacity:.2; } 40% { opacity:1; } }
+  .ask { animation:hop 1s infinite; }
+  @keyframes hop { 50% { transform:translateY(-4px); } }
+  .panel.focus { outline:2px solid var(--accent); outline-offset:-1px; }
+  /* telefono: in fondo, così vince sulle regole sopra */
+  @media (max-width: 900px) { body { height:auto; } main, body.office main { grid-template-columns:minmax(0, 1fr); grid-template-rows:none; } .panel { height:70vh; } #office svg { height:auto; min-height:0; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Ufficio agenti</h1>
+  <span id="mode" class="mode MEDIA">MEDIA</span>
+  <span class="meta" id="auto">5 ore: ? · 7 giorni: ?</span>
+  <form id="limits" style="padding:0;border:0;gap:8px;align-items:center">
+    <label>Oggi % <input id="day" inputmode="numeric" placeholder="auto"></label>
+    <label>Settimana % <input id="week" inputmode="numeric" placeholder="auto"></label>
+    <button>Imposta</button>
+  </form>
+  <span class="meta" id="total"></span>
+  <span class="meta" id="ws"></span>
+  <button id="toggleOffice" type="button" title="Mostra o nascondi l'Ufficio virtuale">Ufficio</button>
+  <span id="err"></span>
+</header>
+<section id="office" aria-label="Ufficio virtuale"><svg id="room" viewBox="-330 -105 660 430" role="img"></svg></section>
+<main id="grid"></main>
+
+<template id="tpl">
+  <section class="panel">
+    <div class="top">
+      <span class="dot"></span><span class="name"></span><span class="status"></span>
+      <select title="Modello">
+        <option value="auto">auto</option><option value="haiku">haiku</option><option value="sonnet">sonnet</option><option value="opus">opus</option>
+      </select>
+    </div>
+    <div class="stats"></div>
+    <div class="warn">Sessione lunga: la cache viene riletta a ogni turno. Conviene «Nuova sessione».</div>
+    <div class="log"></div>
+    <div class="live"></div>
+    <form>
+      <textarea placeholder="Scrivi… (Invio = manda)"></textarea>
+      <button class="primary">Invia</button>
+      <button type="button" data-act="stop" title="Ferma">■</button>
+      <button type="button" data-act="new" title="Nuova sessione con handoff di 5 righe">Nuova</button>
+    </form>
+  </section>
+</template>
+
+<script>
+const ORDER = ['capo', 'scout', 'dev', 'qa'];
+const KIND = { me:'tu', say:'', think:'pensa', tool:'strumento', 'handoff-in':'consegna da', 'handoff-out':'consegna a', 'handoff-back':'risultato da', done:'risultato', error:'errore', sys:'' };
+const LABEL = { capo:'CAPO', scout:'SCOUT', dev:'DEV', qa:'QA' };
+const P = {}; let roles = {};
+const $ = (s, el = document) => el.querySelector(s);
+const fmt = (n) => n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e3 ? Math.round(n / 1e3) + 'k' : String(n);
+const pct = (v) => typeof v === 'number' ? Math.round(v) + '%' : '?';
+
+async function api(url, data) {
+  $('#err').textContent = '';
+  const r = await fetch(url, { method:'POST', headers:{ 'content-type':'application/json' }, body:JSON.stringify(data) });
+  if (!r.ok) { const j = await r.json().catch(() => ({})); $('#err').textContent = j.error || ('Errore ' + r.status); }
+}
+
+for (const id of ORDER) {
+  const el = $('#tpl').content.firstElementChild.cloneNode(true);
+  $('.name', el).textContent = '[' + LABEL[id] + ']';
+  const ta = $('textarea', el);
+  $('form', el).addEventListener('submit', (ev) => { ev.preventDefault(); const text = ta.value.trim(); if (!text) return; ta.value = ''; api('/api/send', { role:id, text }); });
+  ta.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' && !ev.shiftKey) { ev.preventDefault(); $('form', el).requestSubmit(); } });
+  $('[data-act=stop]', el).onclick = () => api('/api/stop', { role:id });
+  $('[data-act=new]', el).onclick = () => api('/api/new', { role:id, handoff:true });
+  $('select', el).onchange = (ev) => api('/api/model', { role:id, model:ev.target.value });
+  $('#grid').append(el); P[id] = el;
+}
+
+function renderRole(r) {
+  roles[r.id] = r; const el = P[r.id]; renderActor(r);
+  const active = r.status !== 'idle';
+  $('.dot', el).classList.toggle('on', active);
+  $('.status', el).textContent = (active ? r.status : 'in attesa') + ' · ' + r.model;
+  $('select', el).value = r.modelPick;
+  const t = r.tokens;
+  $('.stats', el).textContent = `turni ${r.turns} · output ${fmt(t.output)} · input ${fmt(t.input)} · cache letta ${fmt(t.cacheRead)} (ultimo ${fmt(t.lastCacheRead)}) · cache scritta ${fmt(t.cacheWrite)}`;
+  $('.warn', el).classList.toggle('show', !!r.warn);
+  $('button.primary', el).disabled = r.busy;
+  if (!active) { const lv = $('.live', el); lv.textContent = ''; lv.classList.remove('show'); }
+  let out = 0, cr = 0; for (const x of Object.values(roles)) { out += x.tokens.output; cr += x.tokens.cacheRead; }
+  $('#total').textContent = `Totale: output ${fmt(out)} · cache letta ${fmt(cr)}`;
+}
+function addLog(id, e) {
+  const box = $('.log', P[id]); const stick = box.scrollHeight - box.scrollTop - box.clientHeight < 40;
+  const p = document.createElement('p'); p.className = 'e ' + e.kind;
+  let k = KIND[e.kind] ?? ''; if (e.to) k += ' ' + LABEL[e.to]; if (e.from) k += ' ' + LABEL[e.from];
+  if (k) { const s = document.createElement('span'); s.className = 'k'; s.textContent = k; p.append(s); }
+  p.append(document.createTextNode(e.text));
+  box.append(p); while (box.children.length > 300) box.firstChild.remove();
+  if (stick) box.scrollTop = box.scrollHeight;
+  if (e.kind === 'say' || e.kind === 'done') { const lv = $('.live', P[id]); lv.textContent = ''; lv.classList.remove('show'); }
+}
+function renderGlobal(g) {
+  const m = $('#mode'); m.textContent = g.mode; m.className = 'mode ' + g.mode;
+  $('#auto').textContent = `5 ore: ${pct(g.limits.auto.fiveHour)} · 7 giorni: ${pct(g.limits.auto.sevenDay)}`;
+  if (document.activeElement !== $('#day')) $('#day').value = g.limits.manual.day ?? '';
+  if (document.activeElement !== $('#week')) $('#week').value = g.limits.manual.week ?? '';
+  $('#ws').textContent = 'Progetto: ' + g.workspace.split(/[\\/]/).filter(Boolean).pop(); $('#ws').title = g.workspace;
+}
+$('#limits').addEventListener('submit', (ev) => { ev.preventDefault(); api('/api/limits', { day:$('#day').value.trim(), week:$('#week').value.trim() }); });
+
+// ---------- Ufficio virtuale (SVG isometrico, nessuna libreria) ----------
+const NS = 'http://www.w3.org/2000/svg', TW = 64, TH = 32, N = 10, WALL = 95, SPEED = 2.6; // caselle al secondo
+const iso = (x, y, z = 0) => [(x - y) * TW / 2, (x + y) * TH / 2 - z];
+const pts = (...ps) => ps.map((p) => p.join(',')).join(' ');
+function mk(tag, attrs = {}, parent) { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.append(e); return e; }
+const DESKS = { capo: { x: 2.6, y: 2.6, color: '#c4622d' }, scout: { x: 7.4, y: 2.6, color: '#2f8f5b' },
+                dev: { x: 2.6, y: 7.4, color: '#3366b8' }, qa: { x: 7.4, y: 7.4, color: '#8a4fb3' } };
+const seatOf = (id) => ({ x: DESKS[id].x - 0.95, y: DESKS[id].y - 0.95 });
+const spotAt = (id) => ({ x: DESKS[id].x + 1.2, y: DESKS[id].y + 0.25 });
+const room = $('#room'); const layer = mk('g'); const actors = {};
+
+function box(x, y, w, d, h, z, cls, parent) { // parallelepipedo isometrico: faccia sopra + due lati visibili
+  const g = mk('g', {}, parent);
+  mk('polygon', { class: cls[1], points: pts(iso(x, y + d, z), iso(x + w, y + d, z), iso(x + w, y + d, z + h), iso(x, y + d, z + h)) }, g);
+  mk('polygon', { class: cls[2], points: pts(iso(x + w, y, z), iso(x + w, y + d, z), iso(x + w, y + d, z + h), iso(x + w, y, z + h)) }, g);
+  mk('polygon', { class: cls[0], points: pts(iso(x, y, z + h), iso(x + w, y, z + h), iso(x + w, y + d, z + h), iso(x, y + d, z + h)) }, g);
+  return g;
+}
+
+function buildRoom() {
+  mk('polygon', { class: 'wall-l', points: pts(iso(0, 0), iso(0, N), iso(0, N, WALL), iso(0, 0, WALL)) }, room);
+  mk('polygon', { class: 'wall-r', points: pts(iso(0, 0), iso(N, 0), iso(N, 0, WALL), iso(0, 0, WALL)) }, room);
+  mk('polygon', { fill: '#a9d4f5', opacity: .7, points: pts(iso(3.5, 0, 35), iso(6.5, 0, 35), iso(6.5, 0, 75), iso(3.5, 0, 75)) }, room); // finestra
+  for (let x = 0; x < N; x++) for (let y = 0; y < N; y++)
+    mk('polygon', { class: (x + y) % 2 ? 'floor-b' : 'floor-a', points: pts(iso(x, y), iso(x + 1, y), iso(x + 1, y + 1), iso(x, y + 1)) }, room);
+  mk('ellipse', { cx: iso(5, 5)[0], cy: iso(5, 5)[1], rx: 95, ry: 46, fill: '#c9b48f', opacity: .35 }, room); // tappeto
+  room.append(layer);
+  for (const [id, d] of Object.entries(DESKS)) {
+    const g = mk('g', {}, layer); g.__d = d.x + d.y;
+    box(d.x - 0.8, d.y - 0.45, 1.6, 0.9, 20, 0, ['desk-top', 'desk-l', 'desk-r'], g);
+    const scr = box(d.x - 0.35, d.y - 0.3, 0.7, 0.1, 18, 20, ['screen', 'screen', 'screen'], g);
+    mk('polygon', { class: 'screen-on', opacity: .25, points: pts(iso(d.x - 0.3, d.y - 0.2, 23), iso(d.x + 0.3, d.y - 0.2, 23), iso(d.x + 0.3, d.y - 0.2, 35), iso(d.x - 0.3, d.y - 0.2, 35)) }, scr).id = 'scr-' + id;
+    const [lx, ly] = iso(d.x + 0.75, d.y + 1.3);
+    mk('text', { class: 'tag', x: lx, y: ly }, g).textContent = '[' + LABEL[id] + ']';
+    mk('text', { class: 'tag-sub', x: lx, y: ly + 14, id: 'mdl-' + id }, g).textContent = '';
+    makeActor(id, d.color);
+  }
+  sortLayer();
+}
+
+function accessory(id, g) {
+  if (id === 'capo') mk('polygon', { points: '-8,-53 -8,-60 -4,-56 0,-62 4,-56 8,-60 8,-53', fill: '#f2c230', stroke: '#b8901a' }, g); // corona
+  if (id === 'scout') { mk('path', { d: 'M-11,-50 Q0,-62 11,-50 Z', fill: '#2f6b45' }, g); mk('rect', { x: -14, y: -51, width: 28, height: 3, rx: 1.5, fill: '#2f6b45' }, g); } // cappello da esploratore
+  if (id === 'dev') { mk('path', { d: 'M-11,-44 Q0,-62 11,-44', fill: 'none', stroke: '#222', 'stroke-width': 3 }, g); mk('rect', { x: -13, y: -47, width: 5, height: 8, rx: 2, fill: '#222' }, g); mk('rect', { x: 8, y: -47, width: 5, height: 8, rx: 2, fill: '#222' }, g); } // cuffie
+  if (id === 'qa') { mk('circle', { cx: 13, cy: -24, r: 5, fill: '#dff1ff', stroke: '#444', 'stroke-width': 2 }, g); mk('line', { x1: 16, y1: -20, x2: 20, y2: -15, stroke: '#444', 'stroke-width': 3, 'stroke-linecap': 'round' }, g); } // lente
+}
+
+function makeActor(id, color) {
+  const g = mk('g', { class: 'actor seated', tabindex: 0, role: 'button', 'aria-label': 'Chat con ' + LABEL[id] }, layer);
+  const scale = mk('g', { transform: 'scale(1.35)' }, g); const flip = mk('g', {}, scale); const bob = mk('g', { class: 'bob' }, flip);
+  const over = mk('g', { class: 'bob' }, scale); // nuvolette fuori dal gruppo specchiato: il '?' resta leggibile
+  mk('ellipse', { cx: 0, cy: 0, rx: 12, ry: 5, fill: '#000', opacity: .15 }, flip);
+  mk('rect', { x: -7, y: -10, width: 5, height: 10, rx: 2, fill: '#3b3a36' }, bob);
+  mk('rect', { x: 2, y: -10, width: 5, height: 10, rx: 2, fill: '#3b3a36' }, bob);
+  mk('rect', { class: 'skin', x: -10, y: -34, width: 20, height: 26, rx: 8, fill: color }, bob);
+  mk('circle', { class: 'skin', cx: 0, cy: -44, r: 10, fill: '#f3d9bd' }, bob);
+  mk('circle', { cx: -3.5, cy: -45, r: 1.6, fill: '#222' }, bob); mk('circle', { cx: 3.5, cy: -45, r: 1.6, fill: '#222' }, bob);
+  accessory(id, bob);
+  const think = mk('g', { class: 'think' }, over);
+  mk('ellipse', { cx: 14, cy: -72, rx: 20, ry: 12, fill: '#fff', stroke: '#bbb' }, think);
+  mk('circle', { cx: 2, cy: -57, r: 3, fill: '#fff', stroke: '#bbb' }, think);
+  [6, 14, 22].forEach((cx, i) => mk('circle', { class: 'd d' + (i + 1), cx, cy: -72, r: 2.6, fill: '#555' }, think));
+  const ask = mk('g', { class: 'ask' }, over);
+  mk('circle', { cx: 14, cy: -74, r: 13, fill: '#f6c945', stroke: '#c79a12', 'stroke-width': 2 }, ask);
+  mk('text', { x: 14, y: -69, 'text-anchor': 'middle', 'font-size': 16, 'font-weight': 800, fill: '#5a4300' }, ask).textContent = '?';
+  const a = actors[id] = { id, g, flip, pos: seatOf(id), seat: seatOf(id), path: [], queue: [], walking: false };
+  g.addEventListener('click', () => focusChat(id));
+  g.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); focusChat(id); } });
+  place(a);
+}
+
+function place(a) { const [x, y] = iso(a.pos.x, a.pos.y); a.g.setAttribute('transform', `translate(${x.toFixed(1)},${y.toFixed(1)})`); a.g.__d = a.pos.x + a.pos.y; }
+function sortLayer() {
+  const kids = [...layer.children]; const sorted = [...kids].sort((p, q) => p.__d - q.__d);
+  if (sorted.some((n, i) => n !== kids[i])) sorted.forEach((n) => layer.append(n));
+}
+const route = (p, q) => [{ x: q.x, y: p.y }, { x: q.x, y: q.y }]; // a L lungo il pavimento
+
+function trip(id, toId) { // il personaggio va alla scrivania del collega e torna
+  const a = actors[id]; if (!a || !actors[toId] || id === toId || a.queue.length >= 3) return;
+  a.queue.push(toId); if (!a.walking) nextTrip(a);
+}
+function nextTrip(a) {
+  const to = a.queue.shift(); if (!to) return;
+  const s = spotAt(to);
+  a.path = [...route(a.pos, s), { wait: 900 }, ...route(s, a.seat)];
+  a.walking = true; a.g.classList.add('walking'); a.g.classList.remove('seated'); loop();
+}
+let last = 0, running = false;
+function loop() { if (!running) { running = true; last = performance.now(); requestAnimationFrame(step); } }
+function step(now) {
+  const dt = Math.min(0.1, (now - last) / 1000); last = now; let moving = false;
+  for (const a of Object.values(actors)) {
+    if (!a.walking) continue; moving = true;
+    const h = a.path[0];
+    if (!h) { a.walking = false; a.pos = { ...a.seat }; a.g.classList.remove('walking'); a.g.classList.add('seated'); a.flip.removeAttribute('transform'); place(a); nextTrip(a); continue; }
+    if (h.wait !== undefined) { h.wait -= dt * 1000; if (h.wait <= 0) a.path.shift(); continue; }
+    const dx = h.x - a.pos.x, dy = h.y - a.pos.y, dist = Math.hypot(dx, dy), stepLen = SPEED * dt;
+    if (dist <= stepLen) { a.pos = { x: h.x, y: h.y }; a.path.shift(); }
+    else { a.pos = { x: a.pos.x + dx / dist * stepLen, y: a.pos.y + dy / dist * stepLen }; }
+    if (Math.abs(dx - dy) > 0.01) a.flip.setAttribute('transform', dx - dy < 0 ? 'scale(-1,1)' : ''); // guarda dove cammina
+    place(a);
+  }
+  sortLayer();
+  if (moving) requestAnimationFrame(step); else running = false;
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden) for (const a of Object.values(actors)) a.queue.length = 0; });
+
+function renderActor(r) {
+  const a = actors[r.id]; if (!a) return;
+  const busy = r.status !== 'idle';
+  a.g.classList.toggle('thinking', busy);
+  a.g.classList.toggle('asking', !busy && !!r.asks);
+  $('#scr-' + r.id).setAttribute('opacity', busy ? .9 : .25);
+  $('#mdl-' + r.id).textContent = (busy ? r.status : r.asks ? 'aspetta te' : 'in attesa') + ' · ' + r.model;
+}
+function focusChat(id) {
+  const el = P[id]; el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  $('textarea', el).focus({ preventScroll: true });
+  el.classList.add('focus'); setTimeout(() => el.classList.remove('focus'), 1500);
+}
+buildRoom();
+const setOffice = (on) => { document.body.classList.toggle('office', on); localStorage.setItem('ufficio', on ? '1' : '0'); };
+setOffice(localStorage.getItem('ufficio') !== '0');
+$('#toggleOffice').onclick = () => setOffice(!document.body.classList.contains('office'));
+
+const es = new EventSource('/events');
+es.addEventListener('snapshot', (ev) => {
+  const s = JSON.parse(ev.data);
+  for (const id of ORDER) { $('.log', P[id]).textContent = ''; s.roles[id].log.forEach((e) => addLog(id, e)); renderRole(s.roles[id]); }
+  renderGlobal(s);
+});
+es.addEventListener('global', (ev) => renderGlobal(JSON.parse(ev.data)));
+es.addEventListener('role', (ev) => renderRole(JSON.parse(ev.data)));
+es.addEventListener('log', (ev) => {
+  const d = JSON.parse(ev.data); addLog(d.role, d.entry);
+  if (d.entry.kind === 'handoff-out' && d.entry.to) trip(d.role, d.entry.to);      // chi consegna va dal collega
+  if (d.entry.kind === 'handoff-back' && d.entry.from) trip(d.entry.from, d.role); // chi ha finito riporta il risultato
+});
+es.addEventListener('delta', (ev) => {
+  const d = JSON.parse(ev.data); const lv = $('.live', P[d.role]);
+  lv.classList.add('show'); lv.textContent = (lv.textContent + d.text).slice(-600);
+});
+es.onerror = () => { $('#err').textContent = 'Connessione al server persa: è ancora acceso?'; };
+es.onopen = () => { $('#err').textContent = ''; };
+</script>
+</body>
+</html>
