@@ -52,3 +52,9 @@ Prima di un lavoro lungo, di una riscrittura estesa o del lancio di più sotto-a
 
 Poi aspetta la risposta. In Modalità **CRITICA** non eseguire mai task P2 o P3 senza un'approvazione esplicita.
 I task brevi o banali non richiedono conferma: eseguili subito.
+
+## 4. Convivenza con altre skill
+
+- Questa skill, come `risparmio-crediti`, è una regola trasversale (come `verifica-fonti`): si aggiunge sopra la skill scelta da `orchestratore` e **non conta** nel limite di "al massimo due skill".
+- Ordine d'apertura: prima la riga `[STATO: ...]`, subito dopo il prompt migliorato di `verifica-fonti` (**Ho capito:** …).
+- Se `risparmio-crediti` dice "lavora senza domande" ma il task è lungo, vale la conferma della sezione 3, perché Davide l'ha chiesta esplicitamente.
