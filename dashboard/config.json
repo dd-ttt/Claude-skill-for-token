@@ -1,0 +1,7 @@
+{
+  "port": 4317,
+  "permissionMode": "acceptEdits",
+  "allowedTools": [],
+  "warnTurns": 15,
+  "warnCacheRead": 150000
+}

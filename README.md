@@ -14,6 +14,32 @@ Le regole anti-spreco generali non sono ripetute qui: stanno nella skill `rispar
 
 > Claude non può leggere da solo i tuoi consumi reali. Scrivi il blocco `[LIMITI -> ...]` in ogni messaggio, altrimenti la skill usa la modalità MEDIA.
 
+## Team di mini-Claude e dashboard
+
+Quattro sotto-agenti in `agents/`:
+
+| Agente | Prefisso | Modello | Ruolo |
+|---|---|---|---|
+| `capo-progetto` | `[CAPO]:` | Opus in ALTA, Sonnet in MEDIA/CRITICA | Pianifica in P0–P3, delega, integra |
+| `scout` | `[SCOUT]:` | Haiku | Cerca file, legge documentazione, riassume (solo lettura) |
+| `dev` | `[DEV]:` | Sonnet | Scrive e modifica codice |
+| `qa` | `[QA]:` | Haiku (Sonnet per bug complessi) | Controlla e testa, non modifica |
+
+Il Capo deve essere la **sessione principale**, perché in Claude Code un sotto-agente non può lanciarne altri. Da terminale si avvia con `claude --agent capo-progetto`.
+
+La **dashboard** (`dashboard/`, Node.js senza dipendenze) mostra i 4 agenti in 4 riquadri:
+- stato, modello, consegne tra agenti, strumenti usati e testo in arrivo in diretta;
+- una casella per scrivere a un solo ruolo e un selettore del modello per ruolo;
+- la modalità ALTA/MEDIA/CRITICA, calcolata dall'utilizzo delle finestre 5 ore / 7 giorni che Claude Code riporta, oppure dai valori che scrivi tu;
+- i token per ruolo, inclusi quelli letti dalla cache, con un avviso quando una sessione diventa lunga e il pulsante **Nuova** che riparte con un handoff di 5 righe.
+
+Il server ascolta solo su `127.0.0.1`. Lancia `claude -p` con il tuo abbonamento, quindi non serve una API key. Il testo dei messaggi passa da stdin. Il «pensiero» mostrato è solo quello che Claude Code espone, non il ragionamento interno completo.
+
+`dashboard/config.json`:
+- `permissionMode` (predefinito `acceptEdits`);
+- `allowedTools`: per far lanciare test o build a Dev e QA aggiungi regole precise, ad esempio `"Bash(npm test:*)"`. Senza regole, i comandi Bash vengono rifiutati;
+- `port`, `warnTurns`, `warnCacheRead`.
+
 ## Installazione
 
 **Claude Code** (personale, valida in tutti i progetti):
@@ -27,3 +53,5 @@ mkdir -p ~/.claude/skills && cp -r orchestratore-token ~/.claude/skills/
 **Claude.ai / app:** comprimi la cartella `orchestratore-token` in un file zip e caricala da *Impostazioni → Capacità → Skill*.
 
 Per ottenere il risparmio completo installa anche `risparmio-crediti`.
+
+**Agenti + skill in un colpo solo:** `install.ps1` su Windows (`powershell -ExecutionPolicy Bypass -File .\install.ps1`) oppure `./install.sh` su macOS/Linux. Poi avvia la dashboard con `node dashboard/server.mjs "<cartella del progetto>"` e apri http://127.0.0.1:4317.
