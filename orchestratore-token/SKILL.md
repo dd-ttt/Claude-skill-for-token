@@ -26,7 +26,14 @@ Apri **ogni** risposta con questa riga:
 | **MEDIA** | almeno uno tra 50% e 80%, oppure valori mancanti | Niente premesse né ripetizioni. Patch o diff mirati invece di riscrivere file interi. Solo l'essenziale. |
 | **CRITICA** | almeno uno sopra l'80% | Solo P0, testo telegrafico. Se il task può aspettare, proponi di rimandarlo al reset oppure dai un prompt di handoff compatto. |
 
-Prompt di handoff (in CRITICA): da 3 a 6 righe con l'obiettivo, cosa è già fatto, i file o i branch coinvolti, il prossimo passo e i vincoli.
+Prompt di handoff: **5 righe**, nell'ordine obiettivo, cosa è già fatto, file e branch coinvolti, prossimo passo, vincoli. Serve sia in CRITICA sia per la regola anti-rilettura qui sotto.
+
+### Anti-rilettura cache
+
+A ogni turno tutta la conversazione viene rimandata al modello, e la parte letta dalla cache cresce turno dopo turno.
+- **Quando:** la conversazione supera i 15–20 turni, oppure lo stesso file grande viene riletto più volte.
+- **Cosa fare:** avvisa in **una riga** e proponi l'handoff di 5 righe per continuare in una nuova sessione.
+- **Una volta sola:** non ripetere l'avviso a ogni turno. Ripetilo solo se la conversazione va avanti di altri 10 turni circa. Se Davide preferisce restare nella sessione, continua senza insistere.
 
 ## 2. Sotto-agenti e modelli
 
