@@ -31,7 +31,7 @@ const MAX_LOG = 300;
 const state = { workspace: WORKSPACE, limits: { manual: { day: null, week: null }, auto: { fiveHour: null, sevenDay: null } }, mode: 'MEDIA', roles: {} };
 for (const [id, r] of Object.entries(ROLES)) {
   state.roles[id] = { id, label: r.label, agent: r.agent, status: 'idle', model: r.defModel('MEDIA'), modelPick: 'auto',
-    sessionId: null, turns: 0, warn: false, busy: false,
+    sessionId: null, turns: 0, warn: false, busy: false, asks: false,
     tokens: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, lastCacheRead: 0 }, costUsd: 0, log: [] };
 }
 const procs = {}; // role -> child process (canale diretto o team del Capo)
@@ -63,6 +63,13 @@ function log(id, kind, text, extra = {}) {
 }
 function setStatus(id, status) { const r = state.roles[id]; if (r && r.status !== status) { r.status = status; pushRole(id); } }
 
+// Un turno che finisce con una domanda o una richiesta di conferma accende la bolla (?) nell'Ufficio virtuale.
+function isQuestion(text) {
+  const tail = String(text || '').trim().slice(-400);
+  const last = tail.split('\n').filter((l) => l.trim()).pop() || '';
+  return /\?\s*[*_`)"»\]]*\s*$/.test(last) || /(confermi|posso procedere|vuoi che|attendo (la tua )?conferma)/i.test(tail.slice(-200));
+}
+
 // ---------- avvio di claude ----------
 function findClaude() {
   if (process.env.CLAUDE_BIN) return process.env.CLAUDE_BIN;
@@ -92,7 +99,7 @@ function run(role, prompt, { onText } = {}) {
 
   const child = spawn(NEEDS_SHELL ? `"${CLAUDE}"` : CLAUDE, args.map(q), { cwd: WORKSPACE, shell: NEEDS_SHELL, windowsHide: true });
   procs[role] = child;
-  r.busy = true; r.model = model; r.status = 'avvio'; pushRole(role);
+  r.busy = true; r.asks = false; r.model = model; r.status = 'avvio'; pushRole(role);
   child.stdin.end(prompt); // il testo passa da stdin: mai dalla riga di comando
 
   const toolToRole = new Map(); const seen = new Set(); const usageSeen = new Map(); const resultDone = new Set(); const touched = new Set([role]);
@@ -194,6 +201,7 @@ function run(role, prompt, { onText } = {}) {
   child.on('close', (code) => {
     delete procs[role]; r.busy = false; r.turns += 1;
     r.warn = r.turns >= CFG.warnTurns || r.tokens.lastCacheRead >= CFG.warnCacheRead;
+    r.asks = !onText && !code && isQuestion(lastText);
     if (code && code !== 0) log(role, 'error', `claude è terminato con codice ${code}. ${stderr.trim().split('\n').slice(-3).join(' ')}`);
     for (const id of touched) { state.roles[id].status = 'idle'; pushRole(id); }
     onText?.(lastText);
@@ -216,7 +224,7 @@ function newSession(role, withHandoff) {
   const r = state.roles[role];
   if (r.busy) return 'Questo ruolo sta lavorando.';
   const reset = (handoff) => {
-    r.sessionId = null; r.turns = 0; r.warn = false; r.tokens.lastCacheRead = 0; r.pendingHandoff = handoff || null;
+    r.sessionId = null; r.turns = 0; r.warn = false; r.asks = false; r.tokens.lastCacheRead = 0; r.pendingHandoff = handoff || null;
     log(role, 'sys', handoff ? 'Nuova sessione: il prossimo messaggio partirà con l\'handoff.' : 'Nuova sessione vuota.'); pushRole(role);
   };
   if (!withHandoff || !r.sessionId) { reset(null); return null; }

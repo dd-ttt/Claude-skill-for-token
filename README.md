@@ -31,6 +31,7 @@ La **dashboard** (`dashboard/`, Node.js senza dipendenze) mostra i 4 agenti in 4
 - stato, modello, consegne tra agenti, strumenti usati e testo in arrivo in diretta;
 - una casella per scrivere a un solo ruolo e un selettore del modello per ruolo;
 - la modalità ALTA/MEDIA/CRITICA, calcolata dall'utilizzo delle finestre 5 ore / 7 giorni che Claude Code riporta, oppure dai valori che scrivi tu;
+- l'**Ufficio virtuale**, una stanza isometrica in SVG puro (pulsante «Ufficio»), descritto più sotto;
 - i token per ruolo, inclusi quelli letti dalla cache, con un avviso quando una sessione diventa lunga e il pulsante **Nuova** che riparte con un handoff di 5 righe.
 
 Il server ascolta solo su `127.0.0.1`. Lancia `claude -p` con il tuo abbonamento, quindi non serve una API key. Il testo dei messaggi passa da stdin. Il «pensiero» mostrato è solo quello che Claude Code espone, non il ragionamento interno completo.
@@ -56,6 +57,16 @@ mkdir -p ~/.claude/skills && cp -r orchestratore-token ~/.claude/skills/
 Per ottenere il risparmio completo installa anche `risparmio-crediti`.
 
 **Agenti + skill in un colpo solo:** `install.ps1` su Windows (`powershell -ExecutionPolicy Bypass -File .\install.ps1`) oppure `./install.sh` su macOS/Linux. Poi avvia la dashboard con `node dashboard/server.mjs "<cartella del progetto>"` e apri http://127.0.0.1:4317.
+
+### Ufficio virtuale
+
+È una stanza isometrica in HTML/CSS/SVG senza librerie, con 4 scrivanie. Ogni mini-Claude ha un accessorio che lo distingue: il Capo una corona, lo Scout un cappello da esploratore, il Dev le cuffie, il QA una lente. Le animazioni seguono gli eventi reali del server:
+- **in attesa:** seduto alla sua scrivania;
+- **lavora o pensa:** nuvoletta animata `(...)` e schermo acceso;
+- **aspetta te:** bolla gialla `(?)`, quando il suo turno finisce con una domanda o una richiesta di conferma (segnale `asks` dal server);
+- **consegna o riporta un task:** si alza, cammina sul pavimento fino alla scrivania del collega e torna al suo posto.
+
+Clicca su un personaggio (o premi Invio quando è selezionato) per mettere a fuoco la sua chat. Il pulsante «Ufficio» mostra o nasconde la stanza.
 
 ## Ufficio agenti sempre acceso su un NUC
 
@@ -86,8 +97,8 @@ Poi apri http://127.0.0.1:4317. La porta locale deve restare **4317**, perché i
 | Priorità | Cosa |
 |---|---|
 | **P2** | Registro unico dei passaggi di consegne tra agenti; rotazione automatica delle sessioni anti-cache; hook per vedere anche le sessioni aperte dal terminale. |
-| **P2** | **Ufficio virtuale, vista base:** una seconda vista della dashboard, in stile isometrico (3D dall'alto inclinato, come un mini diorama). È fatta in HTML/CSS/SVG puro dentro `index.html`, senza librerie esterne. Contiene 4 mini-personaggi alle loro scrivanie (`[CAPO]`, `[SCOUT]`, `[DEV]`, `[QA]`), con una nuvoletta `(...)` quando lavorano e una bolla gialla `(?)` quando aspettano una tua risposta o conferma. Cliccando sul personaggio o sulla bolla si apre la sua chat con il cursore già nella casella. |
-| **P3** | **Ufficio virtuale, animazioni:** il personaggio va alla scrivania del collega quando gli passa un task e torna indietro con il risultato, più gli ultimi ritocchi grafici. |
+| ~~P2~~ fatto | **Ufficio virtuale, vista base:** una seconda vista della dashboard, in stile isometrico (3D dall'alto inclinato, come un mini diorama). È fatta in HTML/CSS/SVG puro dentro `index.html`, senza librerie esterne. Contiene 4 mini-personaggi alle loro scrivanie (`[CAPO]`, `[SCOUT]`, `[DEV]`, `[QA]`), con una nuvoletta `(...)` quando lavorano e una bolla gialla `(?)` quando aspettano una tua risposta o conferma. Cliccando sul personaggio o sulla bolla si apre la sua chat con il cursore già nella casella. |
+| ~~P3~~ fatto | **Ufficio virtuale, animazioni:** il personaggio va alla scrivania del collega quando gli passa un task e torna indietro con il risultato, più gli ultimi ritocchi grafici. |
 | **P3** | Cronologia salvata, grafico dei consumi, tema grafico. |
 
 Note tecniche sull'Ufficio virtuale:
