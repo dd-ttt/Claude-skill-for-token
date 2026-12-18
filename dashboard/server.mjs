@@ -231,11 +231,18 @@ function body(req) {
   return new Promise((ok, ko) => { let b = ''; req.on('data', (d) => { b += d; if (b.length > 100_000) { ko(new Error('troppo grande')); req.destroy(); } });
     req.on('end', () => { try { ok(JSON.parse(b || '{}')); } catch (e) { ko(e); } }); });
 }
-const allowedOrigins = new Set([`http://127.0.0.1:${PORT}`, `http://localhost:${PORT}`]);
+// Host extra (es. Tailscale serve): ALLOWED_HOSTS=nome.tailnet.ts.net,altro:8443 oppure "allowedHosts" in config.json.
+// Tutti gli altri host restano rifiutati (protezione contro DNS rebinding e CSRF).
+const EXTRA_HOSTS = [...(CFG.allowedHosts || []), ...String(process.env.ALLOWED_HOSTS || '').split(',')]
+  .map((h) => String(h).trim().toLowerCase()).filter((h) => /^[a-z0-9.-]+(:\d{1,5})?$/.test(h));
+const allowedHosts = new Set([`127.0.0.1:${PORT}`, `localhost:${PORT}`,
+  ...EXTRA_HOSTS.flatMap((h) => (h.includes(':') ? [h] : [h, `${h}:443`, `${h}:80`]))]);
+const allowedOrigins = new Set([`http://127.0.0.1:${PORT}`, `http://localhost:${PORT}`,
+  ...EXTRA_HOSTS.flatMap((h) => [`https://${h}`, `http://${h}`])]);
 
 http.createServer(async (req, res) => {
   const host = (req.headers.host || '').toLowerCase();
-  if (host !== `127.0.0.1:${PORT}` && host !== `localhost:${PORT}`) { res.writeHead(403).end(); return; } // contro DNS rebinding
+  if (!allowedHosts.has(host)) { res.writeHead(403).end(); return; } // contro DNS rebinding
   if (req.method === 'GET' && req.url === '/') { res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }).end(readFileSync(INDEX)); return; }
   if (req.method === 'GET' && req.url === '/events') {
     res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache', connection: 'keep-alive' });
@@ -266,4 +273,5 @@ http.createServer(async (req, res) => {
   res.writeHead(404).end();
 }).listen(PORT, '127.0.0.1', () => {
   console.log(`Ufficio agenti: http://127.0.0.1:${PORT}  (progetto: ${WORKSPACE}, claude: ${CLAUDE})`);
+  if (EXTRA_HOSTS.length) console.log(`Host extra ammessi: ${EXTRA_HOSTS.join(', ')}`);
 });

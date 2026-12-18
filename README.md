@@ -38,6 +38,7 @@ Il server ascolta solo su `127.0.0.1`. Lancia `claude -p` con il tuo abbonamento
 `dashboard/config.json`:
 - `permissionMode` (predefinito `acceptEdits`);
 - `allowedTools`: per far lanciare test o build a Dev e QA aggiungi regole precise, ad esempio `"Bash(npm test:*)"`. Senza regole, i comandi Bash vengono rifiutati;
+- `allowedHosts` (oppure la variabile `ALLOWED_HOSTS`, separata da virgole): host extra ammessi oltre a `127.0.0.1` e `localhost`, ad esempio il nome Tailscale del NUC;
 - `port`, `warnTurns`, `warnCacheRead`.
 
 ## Installazione
@@ -72,6 +73,11 @@ Poi apri http://127.0.0.1:4317. La porta locale deve restare **4317**, perché i
 
 - Dal telefono: un'app SSH con port forwarding (ad esempio Termius) con locale 4317 → `127.0.0.1:4317`, poi il browser del telefono.
 - Fuori casa: non aprire la porta 22 sul router, usa una VPN.
+- **Tailscale** (alternativa al tunnel SSH): sul NUC esegui `sudo tailscale serve --bg 4317`, poi aggiungi il nome del NUC al file del servizio e riavvia:
+  ```bash
+  echo 'ALLOWED_HOSTS=nome-nuc.tuo-tailnet.ts.net' | sudo tee -a /etc/ufficio-agenti.env && sudo systemctl restart ufficio-agenti
+  ```
+  La dashboard è raggiungibile solo dai dispositivi della tua tailnet, su `https://nome-nuc.tuo-tailnet.ts.net/`. Non usare `tailscale funnel`, che la renderebbe pubblica su Internet.
 - Se riavvii il server, i log della dashboard si perdono: la cronologia salvata è prevista in P3.
 - Windows: l'attività gira anche senza utente collegato (modalità S4U). Se la dashboard dice che Claude non è collegato, apri l'attività in Utilità di pianificazione e scegli «Esegui solo se l'utente è connesso», con login automatico del NUC.
 

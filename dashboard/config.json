@@ -3,5 +3,6 @@
   "permissionMode": "acceptEdits",
   "allowedTools": [],
   "warnTurns": 15,
-  "warnCacheRead": 150000
+  "warnCacheRead": 150000,
+  "allowedHosts": []
 }
