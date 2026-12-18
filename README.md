@@ -56,6 +56,25 @@ Per ottenere il risparmio completo installa anche `risparmio-crediti`.
 
 **Agenti + skill in un colpo solo:** `install.ps1` su Windows (`powershell -ExecutionPolicy Bypass -File .\install.ps1`) oppure `./install.sh` su macOS/Linux. Poi avvia la dashboard con `node dashboard/server.mjs "<cartella del progetto>"` e apri http://127.0.0.1:4317.
 
+## Ufficio agenti sempre acceso su un NUC
+
+Gli script in `deploy/` installano Node.js LTS, Git, Claude Code e il server SSH, clonano il repo, installano agenti e skill e fanno partire la dashboard all'avvio, riavviandola se cade:
+- `nuc-ubuntu.sh` usa un servizio systemd `ufficio-agenti`;
+- `nuc-windows.ps1` usa un'attività pianificata `UfficioAgenti`.
+
+La dashboard resta in ascolto **solo su 127.0.0.1** del NUC e la raggiungi con un tunnel SSH.
+
+```bash
+ssh -N -L 4317:127.0.0.1:4317 utente@ip-del-nuc
+```
+
+Poi apri http://127.0.0.1:4317. La porta locale deve restare **4317**, perché il server accetta solo le richieste indirizzate a `127.0.0.1:4317` o `localhost:4317`.
+
+- Dal telefono: un'app SSH con port forwarding (ad esempio Termius) con locale 4317 → `127.0.0.1:4317`, poi il browser del telefono.
+- Fuori casa: non aprire la porta 22 sul router, usa una VPN.
+- Se riavvii il server, i log della dashboard si perdono: la cronologia salvata è prevista in P3.
+- Windows: l'attività gira anche senza utente collegato (modalità S4U). Se la dashboard dice che Claude non è collegato, apri l'attività in Utilità di pianificazione e scegli «Esegui solo se l'utente è connesso», con login automatico del NUC.
+
 ## Roadmap (dopo il test su Windows)
 
 | Priorità | Cosa |
