@@ -46,6 +46,7 @@ Per un task non banale, dividi il lavoro e dai a ogni parte il modello più econ
 | Avanzato | Opus | Architettura, bug critici, scelte strategiche, ragionamenti complessi |
 
 - Ogni sotto-agente ha un costo fisso (il brief da scrivere e il riepilogo da leggere). Se il lavoro richiede poche chiamate a strumenti, fallo direttamente senza lanciare agenti e dillo in una riga.
+- Se sono installati gli agenti del team (`capo-progetto`, `scout`, `dev`, `qa`, cartella `agents/` di questo repo), usa quelli: hanno già il modello giusto.
 - Se i sotto-agenti reali non sono disponibili, separa comunque i compiti e indica quali conviene far eseguire a Davide con un modello più leggero.
 
 ## 3. Conferma e priorità
