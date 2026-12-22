@@ -74,3 +74,11 @@ test('riconosce le domande vere e ignora quelle citate', async () => {
   for (const s of ['Piano pronto.\n\nConfermi di procedere così?', 'Fatto. **Vuoi che lo unisca?**', '1. Autorizzi `node`? Se sì, lo lancia il QA.\n2. Dimmi se vuoi la modifica.', 'Confermi? Non parto finché non rispondi.', 'Attendo la tua conferma.']) assert.equal(isQuestion(s), true, s);
   for (const s of ['Ecco il risultato.', 'La stringa "perché?" è gestita.\nFine.', 'Ho usato `a ? b : c` nel codice.', '```js\nconst x = ok?\n```\nFatto.', '']) assert.equal(isQuestion(s), false, s);
 });
+
+test('il rapporto di un sotto-agente arriva pulito e il codice tiene i rientri', async () => {
+  const src = (await import('node:fs')).readFileSync(SERVER, 'utf8');
+  const cleanReport = new Function(src.slice(src.indexOf('function cleanReport'), src.indexOf('// ---------- avvio di claude')) + 'return cleanReport;')();
+  const report = '[DEV]: Fatto.\n\n```js\nfunction f() {\n  return 1;\n}\n```';
+  const framed = `  <tools-used-before-summary>Bash</tools-used-before-summary>\n  \n[Subagent hand-back] Nota tecnica. The report follows:\n${report.replace(/^/gm, '  ')}\nagentId: x1\n<usage>9</usage>`;
+  assert.equal(cleanReport(framed), report); assert.equal(cleanReport(report), report);
+});

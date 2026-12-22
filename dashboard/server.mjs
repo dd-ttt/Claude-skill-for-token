@@ -79,10 +79,11 @@ function isQuestion(text) {
     || /\b(confermi|autorizzi|preferisci|posso procedere|vuoi che|dimmi (se|quale|quali|come|cosa|quando)|fammi sapere|(attendo|aspetto) (la |una )?(tua )?(conferma|risposta|ok))\b/i.test(tail);
 }
 // Il risultato di un sotto-agente arriva avvolto in note tecniche di Claude Code: si tiene solo il rapporto.
+// Dentro quella cornice ogni riga è rientrata di due spazi; fuori no, e lì i rientri sono del testo (codice, elenchi).
 function cleanReport(txt) {
-  return txt.replace(/^\s*<tools-used-before-summary>[\s\S]*?<\/tools-used-before-summary>\s*/, '')
-    .replace(/^\s*\[Subagent hand-back\][\s\S]*?The report follows:\s*\n/, '')
-    .replace(/\n*agentId:[\s\S]*$/, '').replace(/^ {2}/gm, '').trim();
+  const t = txt.replace(/^\s*<tools-used-before-summary>[\s\S]*?<\/tools-used-before-summary>\s*/, '').replace(/\n*agentId:[\s\S]*$/, '');
+  const body = t.replace(/^\s*\[Subagent hand-back\][\s\S]*?The report follows:[ \t]*\n/, '');
+  return (body === t ? body : body.replace(/^ {2}/gm, '')).trim();
 }
 
 // ---------- avvio di claude ----------
