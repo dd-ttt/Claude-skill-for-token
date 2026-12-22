@@ -144,7 +144,7 @@
   /* ---------- targhe: ferma = carta, al lavoro = tinta del ruolo, domanda = giallo, errore = rosso ---------- */
   #hud { position:absolute; inset:0; pointer-events:none; overflow:hidden; }
   .plate { position:absolute; left:0; top:0; pointer-events:auto; text-align:left; width:max-content; min-width:var(--pmin, 118px); max-width:var(--pmax, 200px); padding:4px 10px 5px 13px; border:1px solid var(--line); border-radius:10px;
-    background:linear-gradient(var(--c) 0 0) 0 0 / 4px 100% no-repeat, var(--fill, var(--card)); box-shadow:0 2px 5px rgb(40 20 10 / .22); line-height:1.25; transition:opacity .16s; }
+    background:linear-gradient(var(--c) 0 0) 0 0 / 4px 100% no-repeat, var(--fill, var(--card)); box-shadow:0 2px 5px rgb(40 20 10 / .22); line-height:1.25; transition:opacity .16s .3s; }
   .plate:hover, .plate.sel { border-color:var(--c); box-shadow:0 2px 5px rgb(40 20 10 / .22), 0 0 0 2px color-mix(in srgb, var(--c) 45%, transparent); }
   .plate .hd { display:flex; align-items:baseline; justify-content:space-between; gap:9px; }
   .plate b { font-size:11.5px; font-weight:750; letter-spacing:.02em; color:var(--ct); }
@@ -156,7 +156,7 @@
   [data-s=ask]:is(.plate, #roster button) { --fill:var(--ask); --ct:#7a2f10; --mute:#5f4a10; color:var(--askink); border-color:var(--askline); }
   [data-s=bad]:is(.plate, #roster button), [data-s=lock]:is(.plate, #roster button) { --fill:var(--bad); --c:#8f2320; --ct:#fff; --mute:#fff0ed; color:#fff; border-color:#99211e; }
   .plate[data-s=off] { opacity:.8; }
-  .plate.ghost { opacity:0; pointer-events:none; } /* qualcuno passa dietro: si vede lui */
+  .plate.ghost { opacity:0; pointer-events:none; transition-delay:0s; } /* qualcuno passa dietro: si vede lui */
   .compact .plate { padding:2px 7px 3px 10px; border-radius:8px; line-height:1.2; } .compact .plate .hd { gap:6px; } .compact .plate b { font-size:10.5px; letter-spacing:0; } .compact .plate small { font-size:10.5px; max-width:80px; } .compact .plate .do { font-size:11.5px; }
   .compact .plate::after { content:""; position:absolute; inset:-7px 0; }
 
@@ -1111,6 +1111,9 @@ const LAYER = $('#layer'),
   AIR = $('#air'); // fogli in volo
 LAYER.append(AIR); // sopra a tutti i mobili
 const moveTo = (el, ref) => LAYER.insertBefore(el, ref); // non moveBefore: Chrome perde gli stili cambiati nello stesso fotogramma; il fuoco lo rimette sortActors
+let held = null; // chi è sotto il tasto del mouse non si sposta nel DOM, se no il clic si perde
+addEventListener('pointerdown', (ev) => (held = ev.target.closest?.('.actor')), true);
+for (const n of ['pointerup', 'pointercancel']) addEventListener(n, () => setTimeout(() => (held = null)), true);
 function sortActors() {
   // si spostano solo i personaggi, e solo quando cambia chi hanno davanti
   const list = ORDER.map((r) => ACT[r])
@@ -1120,7 +1123,7 @@ function sortActors() {
     lastK = -1;
   for (const { a, k } of list) {
     const ref = k === lastK ? last : FURN[k]?.el || AIR;
-    if (a.el.nextSibling !== ref) {
+    if (a.el.nextSibling !== ref && a.el !== held) {
       const focus = document.activeElement === a.el;
       moveTo(a.el, ref);
       if (focus && document.activeElement !== a.el) a.el.focus({ preventScroll: true });
@@ -1495,6 +1498,7 @@ function go(a, path) {
 }
 function goHome(a) {
   a.job = a.spot = null;
+  a.talk = ''; // se ne va: il fumetto non deve ricomparire quando si siede
   a.homing = true;
   a.el.classList.remove('talks');
   go(a, wayHome(a));
@@ -1536,7 +1540,7 @@ function stepTalk(a, dt) {
     a.el.classList.remove('carrying');
     passSheet(a, h);
   }
-  if (calm && a.t > 0.86 && !h.talk && h.guest === a.id && !roles[h.id]?.asks && !roles[h.id]?.failed) reply(h, a);
+  if (calm && a.t > 0.86 && h.sits && !ready(h) && !h.talk && h.guest === a.id && !roles[h.id]?.asks && !roles[h.id]?.failed) reply(h, a);
   if (a.t >= 1) endTalk(a, h, calm);
 }
 function reply(h, a) {
@@ -2665,7 +2669,7 @@ const hud = {
       for (const o of ORDER) if (o !== r) c += areaIn(fatter(b, 3), rect(at[o])) * 90;
       return c;
     };
-    const R = small ? 54 : 110; // mai troppo lontano dal suo posto
+    const R = s < 0.3 ? 90 : small ? 54 : 110; // mai troppo lontano dal suo posto
     for (let turn = 0; turn < 3; turn++)
       for (const r of ORDER) {
         let best = at[r],
@@ -2738,7 +2742,7 @@ const hud = {
     const head = this.head(a),
       busy = this.crowd(a, e.to);
     let best = null;
-    for (const [max, lines] of this.s < 0.62 ? [[184, 3], [152, 3], [130, 3], [152, 2], [130, 2]] : [[232, 3], [180, 3]]) {
+    for (const [max, lines] of this.s < 0.62 ? [[184, 3], [152, 3], [130, 3], [184, 2], [152, 2], [130, 2]] : [[232, 3], [180, 3]]) {
       e.txt.style.webkitLineClamp = lines;
       e.talk.style.maxWidth = this.snug(e, max) + 'px';
       const w = e.talk.offsetWidth,
@@ -2760,7 +2764,7 @@ const hud = {
     e.talk.style.setProperty('--by', Math.round(best.b[1] - e.py) + 'px');
     const [p, q, r] = best.tip.map(([x, y]) => `${(x - best.b[0]).toFixed(1)},${(y - best.b[1]).toFixed(1)}`);
     e.tip.setAttribute('d', `M${p} L${q} L${r}`);
-    for (const id of ORDER) if (this.el[id].box && this.tipHits(best.tip, this.el[id].box)) this.ghost(this.el[id], 'coda-' + a.id, true);
+    for (const id of ORDER) if (this.el[id].box && (this.tipHits(best.tip, this.el[id].box) || areaIn(best.b, this.el[id].box) > 30)) this.ghost(this.el[id], 'coda-' + a.id, true);
   },
   snug(e, max) {
     // il testo andato a capo lascia un vuoto a destra: il fumetto si stringe sulla riga più lunga
@@ -2777,8 +2781,14 @@ const hud = {
       const b = ACT[r],
         o = this.el[r],
         k = o.bub.dataset.k;
-      out.push([fatter(this.head(b), 3), b === a || r === to ? 60 : 25, b === a]);
-      if (o.box) out.push([fatter(o.box, 2), 35, o.under.size > 0]);
+      const hd = fatter(this.head(b), 3);
+      if (this.s < 0.62 && b !== a) {
+        out.push([[hd[0], hd[1], hd[2], hd[1] + 15], 1, true]); // sul telefono il fumetto può sfiorare il cappello, mai il viso
+        hd[1] += 15;
+      }
+      out.push([hd, b === a || r === to ? 60 : 25, b === a]);
+      if (mqCalm.matches && b !== a && k === 'talk' && o.spot) out.push([fatter(o.spot, 3), 30, true]); // qui parlano in più d'uno insieme
+      if (o.box) out.push([fatter(o.box, 2), this.s < 0.62 ? 0.4 : 35, this.s < 0.62 || o.under.size > 0]);
       if (b !== a && !(r === to && /dots|tool/.test(k)) && k !== 'none' && k !== 'talk') out.push([[o.px - 22, o.py - 42, o.px + 22, o.py], 12]);
     }
     return out;
@@ -2812,7 +2822,7 @@ const hud = {
             [e.px + clamp(x - e.px, -5, 5), head[1] - 2],
             [x + 7, b[3] - 2],
           ],
-          c: gapY * 2 + Math.abs(x - e.px) + (lean > 1 ? lean * 250 : 0),
+          c: gapY * 2 + Math.max(0, gapY - 32) ** 2 * 0.4 + Math.abs(x - e.px) + (lean > 1 ? lean * 250 : 0),
         });
       }
     if (left > 5 || right > 5)
@@ -2857,7 +2867,7 @@ function paintTalk(a, e) {
   // testata «Capo → Scout» nei colori dei due ruoli, poi il messaggio
   const reply = !a.job, // «Ricevuto.», «Grazie!»: si capisce da sé a chi
     to = a.job?.to || a.mate;
-  if (e.said === a.talk && e.to === to) return;
+  if (e.said === a.talk && (e.to === to || !a.job)) return; // finito il colloquio il fumetto resta com'era
   e.said = a.talk;
   e.to = to;
   const who = (id) => {
@@ -3197,6 +3207,7 @@ function makePanel(id) {
   ta.addEventListener('keydown', (ev) => {
     if (ev.key === 'Enter' && !ev.shiftKey && !ev.isComposing) {
       ev.preventDefault();
+      if (recent(el._took)) return; // il fuoco è appena arrivato da «Ferma»: il secondo Invio non manda la bozza
       form.requestSubmit();
     }
   });
@@ -3206,14 +3217,16 @@ function makePanel(id) {
       (mqTouch.matches ? el : ta).focus({ preventScroll: true }); // sul telefono la tastiera non serve
     };
   });
-  const act = (b, url, extra) => {
-    b.onclick = async () => {
-      if (performance.now() - (el._swap || -1e3) < 600) return; // «Nuova» e «Ferma» si danno il cambio nello stesso posto: il doppio clic non deve premere l'altro
-      tell(id, await api(url, { role: id, ...extra }));
-    };
+  // «Nuova» e «Ferma» si danno il cambio nello stesso posto: un doppio clic su uno non deve premere anche l'altro
+  const recent = (t) => performance.now() - (t || -1e3) < 600;
+  $('[data-act=stop]', el).onclick = async () => {
+    if (!recent(el._new)) tell(id, await api('/api/stop', { role: id }));
   };
-  act($('[data-act=stop]', el), '/api/stop');
-  act($('[data-act=new]', el), '/api/new', { handoff: true });
+  $('[data-act=new]', el).onclick = async () => {
+    if (recent(el._swap)) return;
+    el._new = performance.now();
+    tell(id, await api('/api/new', { role: id, handoff: true }));
+  };
   $('select', el).onchange = async (ev) => tell(id, await api('/api/model', { role: id, model: ev.target.value }));
   $('.info', el).onclick = () => $('.info', el).setAttribute('aria-expanded', el.classList.toggle('more'));
   $('.down', el).onclick = () => {
@@ -3468,10 +3481,15 @@ function renderRole(r, first) {
   stop.hidden = !r.busy;
   fresh.hidden = r.busy || active; // chi lavora per il Capo si ferma dalla chat del Capo
   if (old && was !== [stop.hidden, fresh.hidden].join()) el._swap = performance.now();
-  if (had && (btn.hidden || btn.disabled)) (mqTouch.matches ? el : $('textarea', el)).focus({ preventScroll: true });
+  if (had && (btn.hidden || btn.disabled)) {
+    el._took = performance.now();
+    (mqTouch.matches ? el : $('textarea', el)).focus({ preventScroll: true });
+  }
   $('.quick', el).classList.toggle('show', !!r.asks && !r.busy);
   const waiting = !!r.asks && !active,
-    last = $$('.e.say', el).at(-1);
+    says = $$('.e.say', el),
+    last = says.find((e) => e._q) || says.at(-1);
+  if (last) last._q = !!r.asks; // resta segnata la domanda, anche se poi arrivano altri messaggi
   for (const e of $$('.e.ask', el)) if (e !== last || !waiting) e.classList.remove('ask');
   if (waiting) last?.classList.add('ask'); // la domanda si riconosce a colpo d'occhio
   if (!active) clearLive(r.id);
@@ -3553,7 +3571,7 @@ const ENTRY = {
         p,
         why
           .join('\n')
-          .replace(/^Manca il permesso:\s*/, '')
+          .replace(/^Manca il permesso[.:]\s*/, '')
           .replace(/^./, (c) => c.toUpperCase()),
       );
   },
@@ -3678,6 +3696,8 @@ function connect() {
   es?.close();
   es = new EventSource('/events');
   if (alive) alive = Date.now();
+  const mine = es;
+  setTimeout(() => mine === es && !es.readyState && setLink(false), 10000);
   const on = (name, f) =>
     es.addEventListener(name, (ev) => {
       if (alive) alive = Date.now();

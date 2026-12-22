@@ -86,9 +86,9 @@ function isQuestion(text) {
   if (plain.slice(-3).some((l) => /\?[\s*_)\]]*$/.test(l))) return true;
   // «se ti serve altro, fammi sapere» è un saluto, non una domanda
   const tail = lines.slice(-3).join('\n').slice(-400).replace(/[^.!?\n]*\b(fammi sapere|dimmi)\b[^.!?\n]*([.!\n]|$)/gi,
-    (f) => (/\b(altro|altre|ulteriori|domande|dubbi|bisogno)\b/i.test(f) ? ' ' : f));
+    (f) => (/\bse (vuoi|hai|trovi|serve|servono|ti (serve|servono)|qualcosa)\b.*\b(altr[oaie]|ulteriori|domande|dubbi|bisogno|problemi|modifiche|qualcosa|convince)\b|\bper (altre|ulteriori|qualsiasi|qualunque)\b/i.test(f) ? ' ' : f));
   return /\?(?=[\s*_)\]]|$)/.test(tail)
-    || /\b(confermi|autorizzi|preferisci|posso procedere|vuoi che|dimmi (se|quale|quali|come|cosa|quando)|fammi sapere|(attendo|aspetto) (la |una )?(tua )?(conferma|risposta|ok))\b/i.test(tail);
+    || /\b(confermi|autorizzi|preferisci|posso procedere|vuoi che|dimmi (se|quale|quali|come|cosa|quando)|fammi sapere|(attendo|aspetto|(in )?attesa d(i|el|ella)|dammi|serve) ?(il |la |un |una |l['’])?(tuo |tua )?(conferma|risposta|ok|approvazione|via libera))\b/i.test(tail);
 }
 // Il risultato di un sotto-agente arriva avvolto in note tecniche di Claude Code: si tiene solo il rapporto.
 // Dentro quella cornice ogni riga è rientrata di due spazi; fuori no, e lì i rientri sono del testo (codice, elenchi).
@@ -126,7 +126,7 @@ function toolSummary(name, input = {}) {
 const CFG_OUTSIDE = ((rel) => rel.startsWith('..') || path.isAbsolute(rel))(path.relative(WORKSPACE, cfgPath));
 function allowedTools() {
   if (CFG_OUTSIDE) try { CFG.allowedTools = JSON.parse(readFileSync(cfgPath, 'utf8')).allowedTools || []; } catch (e) { if (e.code !== 'ENOENT') console.error('config.json non letto, valgono le regole di prima:', e.message); }
-  return CFG.allowedTools.filter((t) => SAFE_TOOL.test(t) || (console.warn(`Regola ignorata (caratteri non ammessi): ${t}`), false));
+  return [].concat(CFG.allowedTools || []).filter((t) => SAFE_TOOL.test(t) || (console.warn(`Regola ignorata (caratteri non ammessi): ${t}`), false));
 }
 const ruleFor = (b) => { const r = b?.name === 'Bash' ? `Bash(${String(b.input?.command || '').trim()})` : b?.name; return r && SAFE_TOOL.test(r) ? r : ''; };
 
@@ -271,7 +271,7 @@ function run(role, prompt, { onText } = {}) {
     if (r.stopped) log(role, 'sys', 'Fermato.');
     else if (r.failed && !spawnFailed) log(role, 'error', `claude è terminato con codice ${code}. ${stderr.trim().split('\n').slice(-3).join(' ')}`);
     for (const id of touched) { state.roles[id].status = 'idle'; state.roles[id].tool = null; pushRole(id); }
-    if (!onText && code === 0) { r.skipHandoff = false; r.pendingHandoff = null; } // l'handoff si butta solo quando un turno è andato a buon fine
+    if (!onText && code === 0) r.pendingHandoff = null; // l'handoff si butta solo quando un turno è andato a buon fine
     if (onText) onText(code === 0 && !r.stopped ? lastText.trim() : '');
   });
 }
@@ -284,6 +284,7 @@ function sendTo(role, text, { raw = false } = {}) {
   if (role === 'capo' && Object.keys(procs).length) return 'Un altro ruolo sta lavorando: aspetta che finisca.';
   let prompt = raw ? text : limitsPrefix() + text;
   if (r.pendingHandoff) { prompt = `Handoff dalla sessione precedente:\n${r.pendingHandoff}\n\n${prompt}`; }
+  r.skipHandoff = false;
   log(role, 'me', text);
   run(role, prompt);
   return null;
@@ -295,11 +296,16 @@ function newSession(role, withHandoff) {
     r.sessionId = null; r.turns = 0; r.warn = false; r.asks = false; r.failed = false; r.tokens.lastCacheRead = 0; r.pendingHandoff = handoff || null; r.skipHandoff = false;
     log(role, 'sys', handoff ? 'Nuova sessione: il prossimo messaggio partirà con l\'handoff.' : 'Nuova sessione vuota.'); pushRole(role);
   };
+  if (withHandoff && !r.sessionId && r.pendingHandoff && !r.skipHandoff) {
+    r.skipHandoff = true;
+    log(role, 'sys', 'L\'handoff è già pronto: scrivi il prossimo messaggio, oppure premi di nuovo «Nuova» per ripartire da zero.'); return null;
+  }
   if (!withHandoff || !r.sessionId || r.skipHandoff) { reset(null); return null; }
+  const asked = r.asks;
   log(role, 'sys', 'Preparo l\'handoff di 5 righe…');
   run(role, 'Scrivi SOLO l\'handoff di 5 righe per continuare in una sessione nuova: obiettivo, fatto, file/branch, prossimo passo, vincoli. Niente altro.', { onText: (t) => {
     if (t) return reset(t);
-    r.skipHandoff = !r.stopped; // se è caduto da solo, il secondo «Nuova» riparte da zero: altrimenti non se ne uscirebbe
+    r.asks = asked; r.skipHandoff = !r.stopped; // se è caduto da solo, il secondo «Nuova» riparte da zero: altrimenti non se ne uscirebbe
     log(role, 'sys', `Handoff non riuscito: la sessione di prima resta aperta.${r.stopped ? '' : ' Premi di nuovo «Nuova» per ripartire da zero.'}`); pushRole(role);
   } });
   return null;
@@ -328,7 +334,7 @@ async function route(req, res) {
   if (req.method === 'GET' && req.url === '/') { const html = readFileSync(INDEX); res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache' }).end(html); return; }
   if (req.method === 'GET' && req.url === '/events') {
     res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache', connection: 'keep-alive', 'x-accel-buffering': 'no' });
-    res.write(`retry: 2000\nevent: snapshot\ndata: ${JSON.stringify({ ...state, mode: computeMode() })}\n\n`);
+    res.write(`retry: 2000\nevent: snapshot\ndata: ${JSON.stringify({ ...state, mode: computeMode() })}\n\nevent: ping\ndata: 1\n\n`);
     clients.add(res); req.on('close', () => clients.delete(res)); return;
   }
   if (req.method === 'POST' && req.url.startsWith('/api/')) {

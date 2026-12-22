@@ -37,7 +37,7 @@ Il server ascolta solo su `127.0.0.1`. Lancia `claude -p` con il tuo abbonamento
 
 `dashboard/config.json`:
 - `permissionMode` (predefinito `acceptEdits`);
-- `allowedTools`: per far lanciare test o build a Dev e QA aggiungi regole precise, ad esempio `"Bash(npm test:*)"`. Senza regole, i comandi Bash vengono rifiutati e la chat ti mostra la regola da aggiungere. Vale dal messaggio successivo, senza riavviare (se la dashboard lavora proprio sulla cartella di questo repo va invece riavviata: lì gli agenti possono scrivere, e non devono potersi dare permessi da soli);
+- `allowedTools`: i comandi Bash sono rifiutati finché non aggiungi una regola, ad esempio `"allowedTools": ["Bash(npm test:*)"]` per far lanciare i test a Dev e QA. Quando un comando semplice viene bloccato, la chat ti mostra la regola da aggiungere; per quelli composti (con `&&`, virgolette…) scrivila tu. Tieni le regole strette: `Bash(node:*)`, per esempio, lascia eseguire qualsiasi codice. Una regola nuova vale dal messaggio successivo. Se però la dashboard lavora proprio sulla cartella di questo repo serve un riavvio: lì gli agenti possono scrivere, e non devono potersi dare permessi da soli;
 - `allowedHosts` (oppure la variabile `ALLOWED_HOSTS`, separata da virgole): host extra ammessi oltre a `127.0.0.1` e `localhost`, ad esempio il nome Tailscale del NUC;
 - `port`, `warnTurns`, `warnCacheRead`.
 
@@ -69,7 +69,7 @@ Quello che vedi segue gli eventi reali del server:
 | Pensa, scrive, usa uno strumento | Nuvoletta `···`, con il disegno dello strumento, e schermi accesi |
 | Ha una domanda per te | Bolla gialla **`?`**, mano alzata, avviso «Il Capo ha una domanda per te» e `(?)` nel titolo della scheda |
 | Passa un lavoro o riporta un risultato | Si alza, cammina intorno ai mobili fino al collega, gli porge il foglio e gli dice di cosa si tratta |
-| Gli manca un permesso | Fumetto rosso «permesso»; la chat dice quale regola aggiungere |
+| Gli manca un permesso | Fumetto rosso «permesso»; la chat mostra il comando bloccato e, se è semplice, la regola da aggiungere |
 | È caduto per un errore | Bolla rossa **`!`** |
 | Server spento | Luci basse, tutti addormentati; si ricollega da solo |
 
@@ -105,6 +105,12 @@ Gli script in `deploy/` installano Node.js LTS, Git, Claude Code e il server SSH
 
 ```bash
 bash ~/Claude-skill-for-token/deploy/nuc-ubuntu.sh ~/progetti main && sudo systemctl restart ufficio-agenti
+```
+
+Su Windows (PowerShell come amministratore; non ancora provato su un PC vero):
+
+```powershell
+git -C $env:USERPROFILE\Claude-skill-for-token fetch origin main; git -C $env:USERPROFILE\Claude-skill-for-token checkout -B main origin/main; powershell -ExecutionPolicy Bypass -File $env:USERPROFILE\Claude-skill-for-token\deploy\nuc-windows.ps1 -Progetti "$env:USERPROFILE\progetti"
 ```
 
 La dashboard resta in ascolto **solo su 127.0.0.1** del NUC e la raggiungi con un tunnel SSH.

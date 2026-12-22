@@ -75,7 +75,7 @@ test('riconosce le domande vere e ignora quelle citate', () => {
   const src = readFileSync(SERVER, 'utf8');
   const isQuestion = new Function(src.slice(src.indexOf('function isQuestion'), src.indexOf('// Il risultato di un sotto-agente')) + 'return isQuestion;')();
   for (const s of ['Piano pronto.\n\nConfermi di procedere così?', 'Fatto. **Vuoi che lo unisca?**', '1. Autorizzi `node`? Se sì, lo lancia il QA.\n2. Dimmi se vuoi la modifica.', 'Confermi? Non parto finché non rispondi.', 'Attendo la tua conferma.',
-    'Ci sono tre strade. Quale preferisci?\n1. SQLite\n2. JSON\n3. Un file di testo', 'Dimmi se vuoi la modifica.']) assert.equal(isQuestion(s), true, s);
+    'Ci sono tre strade. Quale preferisci?\n1. SQLite\n2. JSON\n3. Un file di testo', 'Dimmi se vuoi la modifica.', 'Ho due dubbi: dimmi se serve il login e quale lingua usare.', 'Aspetto il tuo ok prima di partire.']) assert.equal(isQuestion(s), true, s);
   for (const s of ['Ecco il risultato.', 'La stringa "perché?" è gestita.\nFine.', 'Ho usato `a ? b : c` nel codice.', '```js\nconst x = ok?\n```\nFatto.', '', 'Finito, 6 test passati. Se vuoi altre modifiche, fammi sapere.']) assert.equal(isQuestion(s), false, s);
 });
 
@@ -116,5 +116,16 @@ test('«Nuova»: se l’handoff non riesce la conversazione resta, il secondo cl
   const bad = await o.turn('dev', '', null, { url: '/api/new', data: { role: 'dev', handoff: true } });
   assert.ok(bad.roles.dev.sessionId); assert.equal(bad.roles.dev.failed, true);
   assert.equal((await o.post('/api/new', { role: 'dev', handoff: true })).status, 200);
-  const again = await o.turn('dev', 'ciao'); assert.equal(again.roles.dev.turns, 1);
+  const again = await o.turn('dev', 'ciao'); assert.equal(again.roles.dev.turns, 1); assert.ok(again.roles.dev.sessionId);
+});
+
+test('un handoff già scritto non si perde se il primo messaggio fallisce', { skip: process.platform === 'win32' }, async (t) => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'ufficio-')); t.after(() => rmSync(dir, { recursive: true }));
+  const bin = path.join(dir, 'claude'); // finto claude: «cade» muore subito, altrimenti dice se ha ricevuto l’handoff
+  writeFileSync(bin, `#!${process.execPath}\nlet p='';process.stdin.on('data',(d)=>p+=d).on('end',()=>{if(/cade/.test(p)){process.exitCode=1;return;}const o=(x)=>console.log(JSON.stringify(x));o({type:'system',subtype:'init',session_id:'22222222-2222-4222-8222-222222222222'});o({type:'assistant',message:{id:'m',content:[{type:'text',text:/SOLO l'handoff/.test(p)?'Obiettivo: X.':/Obiettivo: X/.test(p)?'Ricordo.':'Ciao.'}]}});});\n`, { mode: 0o755 });
+  const o = await office(t, { args: [], env: { CLAUDE_BIN: bin } }); const again = { url: '/api/new', data: { role: 'dev', handoff: true } };
+  await o.turn('dev', 'ciao'); await o.turn('dev', '', null, again);
+  assert.equal((await o.turn('dev', 'cade')).roles.dev.failed, true);
+  assert.equal((await o.post(again.url, again.data)).status, 200);
+  assert.ok((await o.turn('dev', 'ciao')).logs.some((l) => l.text === 'Ricordo.'));
 });
