@@ -2,10 +2,11 @@
 # Ufficio agenti sempre acceso su un NUC Ubuntu/Debian.
 # Uso: bash nuc-ubuntu.sh [cartella-progetti] [branch]
 # Esempio: bash nuc-ubuntu.sh ~/progetti main
+# Rilancialo quando vuoi per aggiornare: scarica l'ultima versione e riavvia il servizio.
 set -euo pipefail
 
 PROGETTI="$(realpath -m "${1:-$HOME/progetti}")"
-BRANCH="${2:-claude/serene-goodall-hoj9oo}"
+BRANCH="${2:-main}"
 REPO_DIR="$HOME/Claude-skill-for-token"
 NPM_PREFIX="$HOME/.npm-global"
 
@@ -60,7 +61,8 @@ RestartSec=5
 WantedBy=multi-user.target
 UNIT
 sudo systemctl daemon-reload
-sudo systemctl enable --now ufficio-agenti
+sudo systemctl enable ufficio-agenti
+sudo systemctl restart ufficio-agenti   # restart e non start: se era già acceso deve caricare la versione nuova
 sleep 2
 systemctl --no-pager --lines=3 status ufficio-agenti || true
 

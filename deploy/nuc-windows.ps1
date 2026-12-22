@@ -3,7 +3,7 @@
 #   powershell -ExecutionPolicy Bypass -File .\nuc-windows.ps1 -Progetti "C:\Users\TUO_NOME\progetti"
 param(
   [string]$Progetti = "$env:USERPROFILE\progetti",
-  [string]$Branch = 'claude/serene-goodall-hoj9oo'
+  [string]$Branch = 'main'
 )
 $ErrorActionPreference = 'Stop'
 $RepoDir = Join-Path $env:USERPROFILE 'Claude-skill-for-token'
@@ -49,6 +49,9 @@ $action    = New-ScheduledTaskAction -Execute 'cmd.exe' -Argument "/c `"$Launche
 $trigger   = New-ScheduledTaskTrigger -AtStartup
 $principal = New-ScheduledTaskPrincipal -UserId "$env:USERDOMAIN\$env:USERNAME" -LogonType S4U -RunLevel Limited
 $settings  = New-ScheduledTaskSettingsSet -ExecutionTimeLimit ([TimeSpan]::Zero) -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
+# Se la dashboard era già accesa va fermata, altrimenti resterebbe in funzione la versione vecchia
+if (Get-ScheduledTask -TaskName 'UfficioAgenti' -ErrorAction SilentlyContinue) { Stop-ScheduledTask -TaskName 'UfficioAgenti' }
+Get-CimInstance Win32_Process -Filter "Name = 'node.exe'" | Where-Object { $_.CommandLine -like '*dashboard\server.mjs*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
 Register-ScheduledTask -TaskName 'UfficioAgenti' -Action $action -Trigger $trigger -Principal $principal -Settings $settings -Force | Out-Null
 Start-ScheduledTask -TaskName 'UfficioAgenti'
 
