@@ -37,7 +37,7 @@ Il server ascolta solo su `127.0.0.1`. Lancia `claude -p` con il tuo abbonamento
 
 `dashboard/config.json`:
 - `permissionMode` (predefinito `acceptEdits`);
-- `allowedTools`: per far lanciare test o build a Dev e QA aggiungi regole precise, ad esempio `"Bash(npm test:*)"`. Senza regole, i comandi Bash vengono rifiutati;
+- `allowedTools`: per far lanciare test o build a Dev e QA aggiungi regole precise, ad esempio `"Bash(npm test:*)"`. Senza regole, i comandi Bash vengono rifiutati e la chat ti mostra la regola da aggiungere. Vale dal messaggio successivo, senza riavviare (se la dashboard lavora proprio sulla cartella di questo repo va invece riavviata: lì gli agenti possono scrivere, e non devono potersi dare permessi da soli);
 - `allowedHosts` (oppure la variabile `ALLOWED_HOSTS`, separata da virgole): host extra ammessi oltre a `127.0.0.1` e `localhost`, ad esempio il nome Tailscale del NUC;
 - `port`, `warnTurns`, `warnCacheRead`.
 
@@ -85,6 +85,8 @@ Quello che vedi segue gli eventi reali del server:
 node dashboard/server.mjs --demo
 ```
 
+Se la porta 4317 è già occupata dalla dashboard vera, usane un'altra: `PORT=4318 node dashboard/server.mjs --demo` (PowerShell: `$env:PORT=4318; node dashboard/server.mjs --demo`) e apri http://127.0.0.1:4318.
+
 Scrivi al Capo un'idea qualsiasi e poi «Sì, procedi» per vedere il giro completo; «tutti insieme», «permesso» ed «errore» mostrano gli altri casi.
 
 **Test del server** (agenti simulati, nessun token):
@@ -95,9 +97,15 @@ node --test dashboard/server.test.mjs
 
 ## Ufficio agenti sempre acceso su un NUC
 
-Gli script in `deploy/` installano Node.js LTS, Git, Claude Code e il server SSH, clonano il repo, installano agenti e skill e fanno partire la dashboard all'avvio, riavviandola se cade. Per aggiornare basta rilanciarli: scaricano l'ultima versione e riavviano la dashboard.
+Gli script in `deploy/` installano Node.js LTS, Git, Claude Code e il server SSH, clonano il repo, installano agenti e skill e fanno partire la dashboard all'avvio, riavviandola se cade. Per aggiornare rilanciali con la stessa cartella dei progetti: scaricano l'ultima versione e riavviano la dashboard.
 - `nuc-ubuntu.sh` usa un servizio systemd `ufficio-agenti`;
 - `nuc-windows.ps1` usa un'attività pianificata `UfficioAgenti`.
+
+**Primo aggiornamento di un NUC installato con la prima versione dello script:** indica anche il branch e riavvia a mano, perché quella versione non lo fa. Se la cartella dei progetti non è `~/progetti`, scrivi la tua:
+
+```bash
+bash ~/Claude-skill-for-token/deploy/nuc-ubuntu.sh ~/progetti main && sudo systemctl restart ufficio-agenti
+```
 
 La dashboard resta in ascolto **solo su 127.0.0.1** del NUC e la raggiungi con un tunnel SSH.
 

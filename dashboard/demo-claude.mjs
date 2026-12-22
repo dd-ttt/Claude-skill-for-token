@@ -72,7 +72,6 @@ const DEV = [['Read', { file_path: 'src/saluta.js' }, 1000], ['Edit', { file_pat
 const QA = [['Read', { file_path: 'src/saluta.js' }, 1100], ['Bash', { command: 'npm test' }, 2300]];
 
 async function capo(text) {
-  if (/errore/i.test(text)) { await turn({ text: '[CAPO]: Ci provo…' }); process.stderr.write('Error: connessione a Claude interrotta (demo)\n'); return 1; }
   if (/insieme|parallel|tutti/i.test(text)) {
     const tasks = [delegate('scout', 'Cerca i file da toccare', 'Trova i moduli coinvolti.'), delegate('dev', 'Prepara la struttura', 'Crea lo scheletro del modulo.'), delegate('qa', 'Scrivi la lista dei controlli', 'Elenca cosa verificare.')];
     await turn({ text: '[CAPO]: Tre lavori indipendenti: li faccio partire insieme.', tools: tasks });
@@ -111,6 +110,7 @@ await sleep(500);
 out({ type: 'rate_limit_event', rate_limit_info: { unifiedWindows: { five_hour: { utilization: 0.22 }, seven_day: { utilization: 0.41 } } } });
 let code = 0;
 if (/^Scrivi SOLO l'handoff/.test(text)) await turn({ text: 'Obiettivo: funzione saluta(nome).\nFatto: codice e test.\nFile: src/saluta.js.\nProssimo passo: documentazione.\nVincoli: nessuna dipendenza.' });
+else if (/errore/i.test(text)) { await turn({ text: `[${me === 'capo-progetto' ? 'CAPO' : me.toUpperCase()}]: Ci provo…` }); process.stderr.write('Error: connessione a Claude interrotta (demo)\n'); code = 1; }
 else code = await (me === 'capo-progetto' ? capo(text) : solo(text));
 out({ type: 'result', subtype: code ? 'error' : 'success', total_cost_usd: 0 });
 process.exitCode = code;

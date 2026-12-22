@@ -26,7 +26,8 @@ npm config set prefix "$NPM_PREFIX"
 export PATH="$NPM_PREFIX/bin:$PATH"
 grep -q '.npm-global/bin' "$HOME/.bashrc" || echo 'export PATH="$HOME/.npm-global/bin:$PATH"' >> "$HOME/.bashrc"
 command -v claude >/dev/null || npm install -g @anthropic-ai/claude-code
-claude --version
+CLAUDE_BIN="$(command -v claude)"   # può essere già installato altrove, per esempio in ~/.local/bin
+"$CLAUDE_BIN" --version
 
 echo "== 3/4 Repo ($BRANCH), agenti e skill"
 if [ -d "$REPO_DIR/.git" ]; then
@@ -50,8 +51,8 @@ Wants=network-online.target
 User=$USER
 WorkingDirectory=$REPO_DIR
 Environment=HOME=$HOME
-Environment=PATH=$NPM_PREFIX/bin:/usr/local/bin:/usr/bin:/bin
-Environment=CLAUDE_BIN=$NPM_PREFIX/bin/claude
+Environment=PATH=$(dirname "$CLAUDE_BIN"):$NPM_PREFIX/bin:/usr/local/bin:/usr/bin:/bin
+Environment=CLAUDE_BIN=$CLAUDE_BIN
 EnvironmentFile=-/etc/ufficio-agenti.env
 ExecStart=$(command -v node) $REPO_DIR/dashboard/server.mjs "$PROGETTI"
 Restart=always

@@ -9,10 +9,10 @@
 <style>
   :root { --bg:#efe8dc; --card:#fffdf8; --ink:#2c2622; --mute:#6b6258; --line:#e0d6c6; --accent:#bd4f26; --hi:#fbf6ec; --lo:#e2d8c7; --field:#f6f0e4;
           --alta:#2f7d4f; --media:#a4650f; --critica:#b83232; --capo:#cf5a30; --scout:#3f8a58; --dev:#3b72c4; --qa:#8a56bd;
-          --ask:#ffdf86; --askline:#d9a917; --askink:#3f2f00; --bad:#c43c37; --badtext:#a92e2a; --tint:19%;
+          --ask:#ffdf86; --askline:#d9a917; --askink:#3f2f00; --bad:#c43c37; --badtext:#a92e2a; --tint:19%; --asktint:42%;
           --bub:#ffffff; --bubline:#d8cdbd; --up:0 1px 2px rgb(60 35 15 / .16), 0 4px 14px rgb(60 35 15 / .14); color-scheme:light dark; }
   @media (prefers-color-scheme: dark) { :root { --bg:#15131f; --card:#221f2e; --ink:#f3ece2; --mute:#b0a7ba; --line:#393449; --accent:#c4592f; --hi:#322b45; --lo:#13111d; --field:#1a1725;
-          --bub:#fff8ec; --bubline:#c9b9a2; --critica:#d04a4a; --badtext:#ff9a90; --tint:34%; --up:0 1px 2px rgb(0 0 0 / .5), 0 5px 18px rgb(0 0 0 / .42); } }
+          --bub:#fff8ec; --bubline:#c9b9a2; --critica:#c24343; --badtext:#ff9a90; --tint:34%; --asktint:30%; --up:0 1px 2px rgb(0 0 0 / .5), 0 5px 18px rgb(0 0 0 / .42); } }
   [data-role=capo] { --c:var(--capo); } [data-role=scout] { --c:var(--scout); } [data-role=dev] { --c:var(--dev); } [data-role=qa] { --c:var(--qa); }
   [data-role] { --ct:color-mix(in srgb, var(--c) 67%, var(--ink)); } /* lo stesso colore usato come testo su carta */
   @media (prefers-color-scheme: dark) { [data-role] { --ct:color-mix(in srgb, var(--c) 54%, var(--ink)); } }
@@ -74,9 +74,9 @@
   body[data-view=office] .panel { display:none; flex:1; min-width:0; border:0; border-radius:0; }
   body[data-chat=capo] .panel[data-role=capo], body[data-chat=scout] .panel[data-role=scout], body[data-chat=dev] .panel[data-role=dev], body[data-chat=qa] .panel[data-role=qa] { display:flex; }
   body[data-view=grid] #office, body[data-view=grid] #tabs { display:none; }
-  body[data-view=grid] #dock { flex:1; background:var(--bg); }
-  body[data-view=grid] #grid { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); grid-template-rows:repeat(2, minmax(0, 1fr)); gap:12px; padding:12px; }
-  body[data-view=grid] .panel { display:flex; }
+  body[data-view=grid] #dock { flex:1; background:var(--bg); overflow-y:auto; overscroll-behavior:contain; }
+  body[data-view=grid] #grid { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); grid-template-rows:repeat(2, minmax(0, 1fr)); gap:12px; flex:1 0 580px; padding:12px max(12px, env(safe-area-inset-right)) 12px max(12px, env(safe-area-inset-left)); }
+  body[data-view=grid] .panel { display:flex; } body[data-view=grid] .log { overscroll-behavior:auto; }
   #closed { display:none; flex:none; padding:7px 14px; background:#2b2238; color:#fff2dc; font-weight:600; font-size:13px; text-align:center; } /* l'avviso di chiusura quando il cartello «Adesso» non si vede */
   body[data-link=off][data-view=grid] #closed { display:block; }
 
@@ -118,7 +118,7 @@
   .e { flex:none; margin:0; max-width:94%; overflow-wrap:anywhere; }
   .e .k { display:flex; align-items:center; gap:5px; font-size:12px; font-weight:700; color:var(--ct); margin-bottom:1px; } .e .k .ic { font-size:14px; }
   .e:is(.say, .done) { align-self:flex-start; padding:7px 11px 8px; border-radius:4px 13px 13px 13px; background:var(--field); }
-  .e.ask { background:color-mix(in srgb, var(--ask) 42%, var(--card)); box-shadow:inset 4px 0 0 var(--askline); padding-left:14px; }
+  .e.ask { background:color-mix(in srgb, var(--ask) var(--asktint), var(--card)); box-shadow:inset 4px 0 0 var(--askline); padding-left:14px; }
   .e.done { box-shadow:inset 4px 0 0 var(--c); padding-left:14px; }
   .e.me { align-self:flex-end; padding:7px 12px 8px; border-radius:13px 4px 13px 13px; background:color-mix(in srgb, var(--c) var(--tint), var(--card)); white-space:pre-wrap; }
   .e.think { color:var(--mute); font-size:13px; font-style:italic; } .e.think summary { cursor:pointer; list-style-position:inside; } .e.think div { white-space:pre-wrap; padding:4px 0 0 14px; }
@@ -128,6 +128,7 @@
   .e:is(.error, .blocked) { align-self:stretch; max-width:100%; padding:7px 11px 8px; border-radius:10px; background:color-mix(in srgb, var(--bad) 13%, var(--card)); } .e:is(.error, .blocked) .k { color:var(--badtext); }
   .e.sys { align-self:center; text-align:center; color:var(--mute); font-size:12.5px; }
   .e p, .e ul, .e ol, .e pre { margin:0; } .e :is(p, ul, ol, pre) + :is(p, ul, ol, pre) { margin-top:7px; } .e :is(ul, ol) { padding-left:21px; } .e li + li { margin-top:2px; } .e .hh { font-weight:700; }
+  .e.blocked code { white-space:pre-wrap; overflow-wrap:anywhere; }
   .e code { font:12.5px/1.45 ui-monospace, SFMono-Regular, Consolas, monospace; background:color-mix(in srgb, var(--ink) 8%, transparent); border-radius:5px; padding:1px 4px; }
   .e pre { max-width:100%; overflow-x:auto; padding:8px 10px; border-radius:8px; background:color-mix(in srgb, var(--ink) 7%, transparent); } .e pre code { background:none; padding:0; white-space:pre; overflow-wrap:normal; }
   .live { flex:none; display:none; margin:2px 13px 8px; padding:7px 11px; border-radius:4px 13px 13px 13px; border:1px dashed var(--line); font-size:13.5px; color:var(--mute); white-space:pre-wrap; overflow-wrap:anywhere; max-height:6.4em; overflow:hidden; flex-direction:column; justify-content:flex-end; } .live.show { display:flex; }
@@ -155,7 +156,7 @@
   [data-s=ask]:is(.plate, #roster button) { --fill:var(--ask); --ct:#7a2f10; --mute:#5f4a10; color:var(--askink); border-color:var(--askline); }
   [data-s=bad]:is(.plate, #roster button), [data-s=lock]:is(.plate, #roster button) { --fill:var(--bad); --c:#8f2320; --ct:#fff; --mute:#fff0ed; color:#fff; border-color:#99211e; }
   .plate[data-s=off] { opacity:.8; }
-  .plate.ghost { opacity:.24; pointer-events:none; } /* qualcuno passa dietro: si vede lui */
+  .plate.ghost { opacity:0; pointer-events:none; } /* qualcuno passa dietro: si vede lui */
   .compact .plate { padding:2px 7px 3px 10px; border-radius:8px; line-height:1.2; } .compact .plate .hd { gap:6px; } .compact .plate b { font-size:10.5px; letter-spacing:0; } .compact .plate small { font-size:10.5px; max-width:80px; } .compact .plate .do { font-size:11.5px; }
   .compact .plate::after { content:""; position:absolute; inset:-7px 0; }
 
@@ -174,10 +175,10 @@
   .bub > .b-ask:hover { background:#ffdb66; }
   @keyframes hop { 0%, 100% { transform:translate(-50%, 0); } 50% { transform:translate(-50%, -6px); } }
   .bub > .b-lock { background:#d64541; border-color:#fff; color:#fff; font-weight:700; } .b-lock svg { width:15px; height:15px; }
-  .bub > .b-talk { bottom:auto; top:0; flex-direction:column; align-items:flex-start; gap:2px; white-space:normal; text-align:left; font-size:13px; line-height:1.3; height:auto; width:max-content; min-width:106px; max-width:232px; padding:6px 11px 8px; border-radius:13px; border-color:var(--c); border-width:2px; transform:translate(var(--bx, 0px), var(--by, 0px)); color:#2f2822; box-shadow:0 3px 10px rgb(40 20 10 / .28); animation:pop .16s ease-out; }
+  .bub > .b-talk { bottom:auto; top:0; flex-direction:column; align-items:flex-start; gap:2px; white-space:normal; text-align:left; font-size:13px; line-height:1.3; height:auto; width:max-content; min-width:64px; max-width:232px; padding:6px 11px 8px; border-radius:13px; border-color:var(--c); border-width:2px; transform:translate(var(--bx, 0px), var(--by, 0px)); color:#2f2822; box-shadow:0 3px 10px rgb(40 20 10 / .28); animation:pop .16s ease-out; }
   .bub > .b-talk::after { content:none; }
   .b-talk .duo { font-size:11.5px; font-weight:750; line-height:1.25; color:#7a6f64; } .b-talk .duo [data-role] { color:color-mix(in srgb, var(--c) 86%, #2a1410); }
-  .b-talk .txt { display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; overflow-wrap:anywhere; }
+  .b-talk .txt { display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; overflow-wrap:anywhere; text-wrap:balance; }
   .b-talk .tip { position:absolute; left:-2px; top:-2px; width:1px; height:1px; overflow:visible; fill:var(--bub); stroke:var(--c); stroke-width:2; stroke-linejoin:round; pointer-events:none; }
   @keyframes pop { from { opacity:0; } }
   .bub.hush > .b-dots { opacity:0; }
@@ -221,9 +222,9 @@
   .depth { cursor:pointer; }
   .prop { pointer-events:none; }
   .actor { cursor:pointer; outline:none; }
-  .actor .ring { fill:none; stroke:var(--accent); stroke-width:3; stroke-dasharray:7 5; opacity:0; }
+  .actor .ring { fill:none; stroke:var(--accent); stroke-width:3; stroke-dasharray:7 5; opacity:var(--ring, 0); }
   @media (prefers-color-scheme: dark) { .actor .ring { stroke:#ffc46b; } }
-  .actor:focus-visible .ring { opacity:1; }
+  .actor:focus-visible { --ring:1; }
   .actor[data-view=front] .vb, .actor[data-view=back] .vf { display:none; }
   .actor[data-pose=sit] .legs, .actor[data-pose=sit].atdesk .limb { display:none; }
   .actor .carry { display:none; } .actor.carrying .carry { display:inline; }
@@ -242,7 +243,7 @@
   body[data-link=off] .eve { opacity:.25; }
 
   /* ---------- telefono e tavoletta ---------- */
-  @media (max-width: 899px) {
+  @media (max-width: 899px), (max-height: 480px) and (pointer: coarse) {
     header { gap:0 10px; padding-top:env(safe-area-inset-top); padding-bottom:0; }
     #moreBtn { min-height:44px; padding:0 0 0 8px; border:0; background:none; font-weight:650; margin-left:auto; }
     #extra { right:0; left:0 !important; width:auto; max-width:none; border-width:1px 0 1px; border-radius:0 0 16px 16px; padding:12px 14px 14px; }
@@ -251,14 +252,14 @@
     #tabs > [data-role] { min-height:52px; }
     .top { padding:4px 8px 4px 12px; } .top select, .top > button { height:44px; } .top select, textarea { font-size:16px; }
     .quick button { min-height:44px; } textarea, button.primary { height:44px; } textarea { padding:9px 12px; }
-    body[data-view=grid] #dock { overflow-y:auto; } body[data-view=grid] #grid { grid-template-columns:minmax(0, 1fr); grid-template-rows:none; grid-auto-rows:min(70dvh, 620px); flex:none; padding-bottom:calc(12px + env(safe-area-inset-bottom)); }
+    body[data-view=grid] #grid { grid-template-columns:minmax(0, 1fr); grid-template-rows:none; grid-auto-rows:clamp(300px, 70dvh, 620px); flex:none; padding-bottom:calc(12px + env(safe-area-inset-bottom)); }
     body[data-link=off]:not([data-chat=none]) #closed { display:block; }
     body:not([data-chat=none]) :is(#now, #feed) { display:none; }
   }
   @media (max-width: 559px) { header { flex-wrap:wrap; } #demo { order:4; } #auto { order:3; } #moreBtn { order:5; margin-top:-3px; } #err { order:6; width:100%; padding-bottom:6px; } #viewSwitch { margin:6px 0 3px; margin-left:auto; }
     body:not([data-chat=none]) :is(#auto, #demo, #moreBtn) { display:none; } /* con la chat aperta lo spazio serve alla stanza */
   }
-  @media (min-width: 560px) and (max-width: 899px) { #moreBtn { margin-left:0; } #auto { margin-left:auto; } #viewSwitch { margin-left:0; } #err { position:absolute; top:100%; left:12px; } }
+  @media (min-width: 560px) and (max-width: 899px), (min-width: 900px) and (max-height: 480px) and (pointer: coarse) { #moreBtn { margin-left:0; } #auto { margin-left:auto; } #viewSwitch { margin-left:0; } #err { position:absolute; top:100%; left:12px; } }
   @media (max-width: 559px), (max-width: 899px) and (orientation: portrait) { /* in piedi: stanza, poi «Adesso», chi fa cosa, ultimi passaggi */
     #stage { flex-direction:column; }
     body[data-view=office] #dock { width:auto; height:55%; border-left:0; border-top:1px solid var(--line); border-radius:18px 18px 0 0; overflow:hidden; box-shadow:0 -6px 20px rgb(40 20 10 / .16); animation-name:sheetIn; position:relative; z-index:2; }
@@ -273,11 +274,19 @@
     #roster[data-cols="2"] { grid-template-columns:repeat(2, minmax(0, 1fr)) !important; } #roster[data-cols="2"] button { grid-template-columns:auto auto 1fr; gap:0 7px; padding:3px 6px 3px 7px; min-height:50px; } #roster[data-cols="2"] .ava { width:30px; height:30px; } #roster[data-cols="2"] small { grid-row:1; font-size:11.5px; align-self:end; white-space:nowrap; } #roster[data-cols="2"] .do { grid-column:2 / 4; font-size:13.5px; } @media (max-width: 420px) { #roster[data-cols="2"] .do { font-size:12.5px; letter-spacing:-.01em; } #roster[data-cols="2"] small { font-size:11px; } }
     #feed { position:relative; left:auto; bottom:auto; flex:none; width:auto; margin:10px 16px 8px; z-index:1; } #feed.low { margin:7px 16px 4px; } #feed li { grid-template-columns:auto 1fr auto; height:var(--row, 30px); align-items:center; font-size:13px; } #feed .what { grid-column:2; grid-row:1; } #feed time { grid-column:3; }
   }
-  @media (min-width: 560px) and (max-width: 899px) and (orientation: landscape) { /* telefono di lato: chat a destra, non sotto */
+  @media (min-width: 560px) and (max-width: 899px) and (orientation: landscape), (min-width: 900px) and (max-height: 480px) and (pointer: coarse) { /* telefono di lato: chat a destra, non sotto */
     body[data-view=office] #dock { width:calc(min(400px, 50%) + env(safe-area-inset-right)); padding-right:env(safe-area-inset-right); }
     #tabs { padding-top:2px; } #tabs > [data-role] { min-height:44px; flex-direction:row; justify-content:center; gap:6px; } #tabs .ava { width:28px; height:28px; } .flag { left:26px; top:3px; } .panel form { padding-top:6px; padding-bottom:calc(6px + env(safe-area-inset-bottom)); }
     #feed li { height:39px; }
   }
+  @media (min-width: 560px) and (max-width: 699px) { header { gap:0 8px; } h1 { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); } }
+  @media (min-width: 560px) and (max-width: 767px) and (orientation: landscape) { /* schede strette: nome sotto la testina */
+    #tabs > [data-role] { flex-direction:column; gap:0; padding:2px 2px 3px; font-size:11.5px; } #tabs .ava { width:26px; height:26px; } #tabs .flag { left:calc(50% + 6px); top:1px; }
+  }
+  @media (max-width: 899px) and (max-height: 700px) and (orientation: portrait) { /* schermo basso: più posto a ciò che si deve leggere */
+    #tabs { padding-top:0; } #tabs > [data-role] { min-height:44px; flex-direction:row; justify-content:center; gap:5px; padding:2px; } #tabs .ava { width:26px; height:26px; } #tabs .flag { left:22px; top:2px; }
+  }
+  @media (max-width: 899px) and (max-height: 600px) and (orientation: portrait) { body[data-view=office] #dock { height:62%; } }
   @media (max-width: 899px) and (max-height: 480px) { .log { padding-top:7px; } .quick { padding-top:4px; } }
   /* tastiera del telefono aperta: restano la conversazione e la casella, la stanza se c'è posto */
   .kbd:not([data-chat=none]) :is(header, .top) { display:none; } .kbd[data-view=office]:not([data-chat=none]) #dock { height:64%; } .kbd.low[data-view=office]:not([data-chat=none]) #office { display:none; } .kbd.low[data-view=office]:not([data-chat=none]) #dock { flex:1; height:auto; width:auto; border-radius:0; }
@@ -410,7 +419,7 @@ const rnd = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646; // ca
 // ====================================================================
 const WOOD = '#d6a06a', OAK = '#c98f5a', DARKW = '#8d5a3c', INK = '#3a3350';
 const TINT = { capo: '#d9643a', scout: '#4f9d69', dev: '#4a86d8', qa: '#9a66cf' };
-const LABEL = { capo: 'CAPO', scout: 'SCOUT', dev: 'DEV', qa: 'QA' }, NAME = { capo: 'il Capo', scout: 'Scout', dev: 'Dev', qa: 'QA' }, ORDER = ['capo', 'scout', 'dev', 'qa'];
+const LABEL = { capo: 'CAPO', scout: 'SCOUT', dev: 'DEV', qa: 'QA' }, ORDER = ['capo', 'scout', 'dev', 'qa'];
 
 const shadow = (x, y, w, d, h = .6) => { // ombra morbida: contatto scuro + sbieco verso destra
   const s = Math.min(1.1, h * .62), k = s * .45;
@@ -533,7 +542,7 @@ function backdrop() {
 // seat = sedia, dir = verso in cui guarda (0:+x, 1:+y), exits = dove si alza, tray = dove si posano le carte sul piano,
 // spots = dove si ferma chi viene in visita [x, y, verso, malus]: sempre di fianco sullo schermo e alla stessa altezza, così si vedono i due visi
 const DESK = {
-  capo:  { seat: [2.75, 1.5], dir: 1, exits: [[3.42, 1.48], [2.0, 1.45]], tray: [2.75, 2.36], spots: [[1.03, 2.3, 0, 0], [4.02, 1.0, 1, 0.3], [5.35, 0.98, 1, 2.6]], plate: [2.45, 2.95, .02] },
+  capo:  { seat: [2.75, 1.5], dir: 1, exits: [[3.42, 1.48], [2.0, 1.45]], tray: [2.75, 2.36], spots: [[1.03, 2.3, 0, 0], [4.5, 0.85, 1, 0.3], [6.05, 0.98, 1, 2.6]], plate: [2.45, 2.95, .02] },
   scout: { seat: [1.7, 6.9], dir: 0, exits: [[1.62, 6.12], [1.62, 7.7]], tray: [2.6, 6.75], spots: [[2.72, 5.08, 1, 0], [1.15, 8.05, 0, 3]], plate: [2.75, 6.85, 0] },
   dev:   { seat: [7.7, 2.5], dir: 1, exits: [[6.92, 2.45], [7.7, 1.72]], tray: [7.0, 3.6], spots: [[5.72, 2.98, 0, 0], [8.75, 1.6, 1, 3]], plate: [8.55, 3.62, 0] },
   qa:    { seat: [6.55, 7.5], dir: 0, exits: [[6.5, 6.72], [5.76, 7.5]], tray: [7.5, 7.45], spots: [[7.12, 5.86, 1, 0], [5.4, 8.05, 0, 3]], plate: [7.85, 8.25, 0] },
@@ -1101,7 +1110,7 @@ function slotOf(a) {
 const LAYER = $('#layer'),
   AIR = $('#air'); // fogli in volo
 LAYER.append(AIR); // sopra a tutti i mobili
-const moveTo = (el, ref) => (LAYER.moveBefore ? LAYER.moveBefore(el, ref) : LAYER.insertBefore(el, ref)); // moveBefore non azzera animazioni né fuoco
+const moveTo = (el, ref) => LAYER.insertBefore(el, ref); // non moveBefore: Chrome perde gli stili cambiati nello stesso fotogramma; il fuoco lo rimette sortActors
 function sortActors() {
   // si spostano solo i personaggi, e solo quando cambia chi hanno davanti
   const list = ORDER.map((r) => ACT[r])
@@ -1508,7 +1517,7 @@ function speak(a, h, j) {
   if (h.sits) h.turn = s;
   else h.face = s > 0 ? 0 : 1;
   shut(h);
-  noteTalk(a.id, h.id, j.text, j.kind);
+  noteTalk(a.id, h.id, j.text);
   refresh(a.id);
   refresh(h.id);
   hud.hush(h.id, true);
@@ -2090,7 +2099,7 @@ function drawLeg(a, m, i) {
     bow = d < 2 * HALF ? Math.sqrt(HALF * HALF - (d * d) / 4) : 0,
     s = a.flip * (ay > y0 ? 1 : -1),
     x1 = (x0 + ax) / 2 + (s * bow * (ay - y0)) / d,
-    y1 = (y0 + ay) / 2 - (s * bow * (ax - x0)) / d;
+    y1 = Math.min(ay - 1, (y0 + ay) / 2 - (s * bow * (ax - x0)) / d); // il ginocchio non scende mai sotto la caviglia
   seg(m.thigh, x0, y0, x1, y1);
   seg(m.shin, x1, y1, ax, ay);
   set(m.knee, 'transform', `translate(${f1(x1)} ${f1(y1)})`);
@@ -2103,7 +2112,7 @@ function draw(a) {
   const [sx, sy] = P(a.x, a.y),
     view = a.front ? 'front' : 'back',
     m = a.rig[view],
-    desk = a.sits && a.ph === 'seat' && a.turn == null && a.flip === (DESK[a.id].dir ? -1 : 1);
+    desk = a.sits && a.front && a.ph === 'seat' && a.turn == null && a.flip === (DESK[a.id].dir ? -1 : 1);
   set(a.el, 'transform', `translate(${f1(sx)} ${f1(sy)})`);
   set(a.el, 'data-view', view);
   set(a.el, 'data-place', a.place);
@@ -2150,14 +2159,14 @@ function tickStill(a, dt) {
     dur = Math.max(1.1, read / (0.7 + 0.3 * Math.max(mine.length, kk)));
   Object.assign(a, { job: j, ph: 'talk', t: 0, dur, talk: j.text, side: sideOf(a, ACT[j.to]), mate: j.to, quick: false });
   j.state = 'talk';
-  noteTalk(a.id, j.to, j.text, j.kind);
+  noteTalk(a.id, j.to, j.text);
   refresh(a.id);
 }
 function thread(a, h, faint) {
   const k = sideOf(h, a),
     p = P(a.x, a.y),
     q = P(h.x, h.y),
-    [ax, ay, bx, by] = [p[0] + k * 26 * PEOPLE, p[1] - 58 * PEOPLE, q[0] - k * 34 * PEOPLE, q[1] - 62 * PEOPLE],
+    [ax, ay, bx, by] = [p[0] + k * (q[1] < p[1] ? 46 : 26) * PEOPLE, p[1] - 58 * PEOPLE, q[0] - k * 34 * PEOPLE, q[1] - 62 * PEOPLE],
     mx = (ax + bx) / 2,
     my = Math.min(ay, by) - 30 - Math.abs(bx - ax) * 0.12,
     an = Math.atan2(by - my, bx - mx),
@@ -2242,7 +2251,6 @@ const mk = (tag, cls, parent, text) => {
 const setText = (el, t) => {
   if (el.textContent !== t) el.textContent = t;
 };
-const lim = (v, a, b) => Math.max(a, Math.min(b, v));
 const ICON = {
   // disegnate a mano: libro, lente, matita, terminale, mondo, chiave, lucchetto, freccia, foglio che passa, spunta, punto esclamativo
   read: 'M10,5.5 C7.5,3.6 4.5,3.6 2.5,4.4 V15.4 C4.5,14.6 7.5,14.6 10,16.4 C12.5,14.6 15.5,14.6 17.5,15.4 V4.4 C15.5,3.6 12.5,3.6 10,5.5 Z M10,5.5 V16.4',
@@ -2293,6 +2301,9 @@ function portrait(id, parent) {
   return e;
 }
 
+// solo i comandi che lanciano davvero i test, non quelli che nominano una cartella «test»
+const RUNS_TESTS =
+  /(^|[;&|(\n])\s*(\w+=\S*\s+)*((npx|bunx|python3? -m|(npm|pnpm|yarn|bun)( run| exec)?)\s+)*((npm|pnpm|yarn|bun|deno|cargo|go|dotnet|make|mvn|playwright)\s+(run\s+)?test\S*|node\s+(--test\b|\S*test\S*\.[cm]?[jt]s\b)|jest|vitest|mocha|pytest|phpunit|unittest)(?=$|[\s;&|)])/i;
 // la frase per intero e, dove serve, una più corta per le targhe strette
 function toolWords(t) {
   const f = fileOf(t);
@@ -2304,7 +2315,7 @@ function toolWords(t) {
     case 'write':
       return f ? ['scrive ' + f, 'scrive il codice'] : ['scrive il codice'];
     case 'term':
-      return [/\b(test|tests|jest|vitest|pytest)\b/i.test(argOf(t.text)) ? 'lancia i test' : 'esegue un comando'];
+      return [RUNS_TESTS.test(argOf(t.text)) ? 'lancia i test' : 'esegue un comando'];
     case 'web':
       return ['cerca sul web'];
     case 'pass':
@@ -2374,7 +2385,7 @@ const poseOf = (r) => {
   return r.status === 'scrive' ? 'type' : 'think';
 };
 
-const mqSmall = matchMedia('(max-width: 899px)'),
+const mqSmall = matchMedia('(max-width: 899px), (max-height: 480px) and (pointer: coarse)'),
   mqStack = matchMedia('(max-width: 559px), (max-width: 899px) and (orientation: portrait)'), // stanza sopra, elenco o chat sotto
   mqTouch = matchMedia('(pointer: coarse)');
 // frasi che devono stare sempre intere: la targa più stretta si misura su queste
@@ -2484,13 +2495,13 @@ const hud = {
         space = H - below - h - (low ? 34 : 40); // le righe dei passaggi si dividono tutto lo spazio che avanza
       this.rows = Math.floor(space / 26);
       $('#feed').classList.toggle('low', low);
-      $('#feed').style.setProperty('--row', Math.min(36, Math.floor(space / lim(this.rows, 1, PASS_MAX))) + 'px');
+      $('#feed').style.setProperty('--row', Math.min(36, Math.floor(space / clamp(this.rows, 1, PASS_MAX))) + 'px');
       sc.style.setProperty('--sy', '0px');
     } else this.corners(H, free);
     $('#hud').classList.toggle('compact', s < 0.62);
     this.placePlates();
     for (const r of ORDER) {
-      const w = mqSmall.matches ? lim(23 / s, 34, 62) : 34; // area da toccare larga almeno come un dito
+      const w = mqSmall.matches ? clamp(23 / s, 34, 62) : 34; // area da toccare larga almeno come un dito
       $('.hit', ACT[r].el).setAttribute('x', -w);
       $('.hit', ACT[r].el).setAttribute('width', 2 * w);
       this.el[r].spot = null;
@@ -2540,7 +2551,7 @@ const hud = {
         fw = slim ? Math.min(250, wl[0] - 24) : 250;
       return { shift, nw: wide(75), lite: wide(56), fw, rows: rows(fw) };
     };
-    const score = (f) => (f.nw >= 210 ? 6 : f.nw >= 165 ? 4 : f.lite >= 150 ? 2 : 0) + lim(f.rows, 0, 4) - Math.abs(f.shift) / 40;
+    const score = (f) => (f.nw >= 210 ? 6 : f.nw >= 165 ? 4 : f.lite >= 150 ? 2 : 0) + clamp(f.rows, 0, 4) - Math.abs(f.shift) / 40;
     const best = (mqSmall.matches ? [0] : [0, -free / 4, free / 4, -free / 2, free / 2]).map(fit).reduce((a, b) => (score(b) > score(a) ? b : a));
     this.oy = oy0 + best.shift;
     $('#scene').style.setProperty('--sy', best.shift.toFixed(1) + 'px');
@@ -2548,7 +2559,7 @@ const hud = {
     now.classList.toggle('lite', lite);
     now.classList.toggle('slim', best.nw < 300);
     now.hidden = lite && best.lite < 120;
-    now.style.setProperty('--nw', Math.round(lim(lite ? best.lite : best.nw, 120, 300)) + 'px');
+    now.style.setProperty('--nw', Math.round(clamp(lite ? best.lite : best.nw, 120, 300)) + 'px');
     this.rows = best.rows < 2 ? 0 : best.rows;
     $('#feed').style.setProperty('--fw', best.fw + 'px');
   },
@@ -2613,7 +2624,7 @@ const hud = {
       small = s < 0.62,
       [usual, need, ph] = this.widths(),
       min = Math.min(usual, 128),
-      wide = small ? usual : Math.round(lim(170 * s, need, 210)), // spazio prenotato per la targa
+      wide = small ? usual : Math.round(clamp(170 * s, need, 210)), // spazio prenotato per la targa
       avoid = [];
     this.wide = wide;
     $('#hud').style.setProperty('--pmin', min + 'px');
@@ -2631,17 +2642,16 @@ const hud = {
         [[cx - bw, top - (small ? 27 : 44), cx + bw, top + 2], 70, r],
         [this.box((D.dir ? [-46, -52, 20, 0] : [-20, -52, 46, 0]).map((n) => n * PEOPLE), p[0], p[1]), 1.5, r], // busto e mani al lavoro
       );
-      (D.spots || []).slice(0, 2).forEach((q, i) => {
+      D.spots.slice(0, 2).forEach((q, i) => {
         const g = this.headAt(r === 'capo' ? ORDER[1 + i] : 'capo', q[0], q[1], 0, q[2]);
         avoid.push([g, i && r !== 'capo' ? 0.4 : 5, '']); // dal Capo si fermano in due, dagli altri quasi sempre uno solo
       });
     }
-    for (const { role, bb } of FURN) if (!role) avoid.push([this.box([bb.x, bb.y, bb.x + bb.width, bb.y + bb.height], 0, 0), 0.7, '']); // piante, gatto e cestino restano in vista
+    for (const { role, bb } of FURN) if (!role) avoid.push([fatter(this.box([bb.x, bb.y, bb.x + bb.width, bb.y + bb.height], 0, 0), 4), 0.7, '']); // piante, gatto e cestino restano in vista
     const home = {},
       at = {};
     for (const r of ORDER) {
-      const q = DESK[r].plate,
-        [x, y] = q.length === 3 ? P(...q) : q;
+      const [x, y] = P(...DESK[r].plate);
       home[r] = at[r] = [this.ox + x * s - min / 2, this.oy + y * s - ph / 2];
     }
     const rect = ([x, y], w = wide) => [x, y, x + w, y + ph];
@@ -2651,7 +2661,7 @@ const hud = {
         dy = p[1] - home[r][1];
       let c = dx * dx * 0.05 + dy * dy * 0.09;
       if (b[0] < 4 || b[2] > this.w - 4 || b[1] < 4 || b[3] > this.h - 3) c += 1e6;
-      for (const [q, k, who] of avoid) c += areaIn(b, q) * (who === r && k < 2 ? 0.6 : k);
+      for (const [q, k, who] of avoid) c += areaIn(b, q) * (who === r && k < 2 ? 1.5 : k);
       for (const o of ORDER) if (o !== r) c += areaIn(fatter(b, 3), rect(at[o])) * 90;
       return c;
     };
@@ -2686,7 +2696,7 @@ const hud = {
       const e = this.el[r],
         q = e.box;
       if (!q) continue;
-      const gap = (moving ? 7 : -2) + (e.under.has(a.id) ? 4 : 0), // chi cammina si annuncia un attimo prima; chi è fermo conta solo se è davvero lì dietro
+      const gap = moving ? (e.under.has(a.id) ? 11 : 7) : -6.6 * s, // chi cammina si annuncia un attimo prima; chi è fermo conta solo se è davvero lì dietro
         m = 25 * PEOPLE * s + gap,
         feet = this.oy + (y - 20 * PEOPLE) * s,
         top = this.oy + (y - TALL[a.id]) * s - up - gap;
@@ -2728,8 +2738,9 @@ const hud = {
     const head = this.head(a),
       busy = this.crowd(a, e.to);
     let best = null;
-    for (const max of this.s < 0.62 ? [184, 152, 130] : [232, 180]) {
-      e.talk.style.maxWidth = max + 'px';
+    for (const [max, lines] of this.s < 0.62 ? [[184, 3], [152, 3], [130, 3], [152, 2], [130, 2]] : [[232, 3], [180, 3]]) {
+      e.txt.style.webkitLineClamp = lines;
+      e.talk.style.maxWidth = this.snug(e, max) + 'px';
       const w = e.talk.offsetWidth,
         h = e.talk.offsetHeight,
         cut = Math.max(0, e.txt.scrollHeight - e.txt.clientHeight) * 25;
@@ -2738,17 +2749,26 @@ const hud = {
         if (best && base >= best.c) continue;
         for (const tip of this.tips(b, e, head)) {
           const c = base + tip.c + busy.reduce((n, [q, , free]) => n + (!free && this.tipHits(tip.p, q) ? 1500 : 0), 0);
-          if (!best || c < best.c) best = { c, b, tip: tip.p, max };
+          if (!best || c < best.c) best = { c, b, tip: tip.p, max, lines };
         }
       }
     }
     e.spot = best.b;
-    e.talk.style.maxWidth = best.max + 'px';
+    e.txt.style.webkitLineClamp = best.lines;
+    e.talk.style.maxWidth = this.snug(e, best.max) + 'px';
     e.talk.style.setProperty('--bx', Math.round(best.b[0] - e.px) + 'px');
     e.talk.style.setProperty('--by', Math.round(best.b[1] - e.py) + 'px');
     const [p, q, r] = best.tip.map(([x, y]) => `${(x - best.b[0]).toFixed(1)},${(y - best.b[1]).toFixed(1)}`);
     e.tip.setAttribute('d', `M${p} L${q} L${r}`);
-    for (const id of ORDER) if (this.el[id].box && this.tipHits(best.tip, this.el[id].box)) this.ghost(this.el[id], 'coda', true);
+    for (const id of ORDER) if (this.el[id].box && this.tipHits(best.tip, this.el[id].box)) this.ghost(this.el[id], 'coda-' + a.id, true);
+  },
+  snug(e, max) {
+    // il testo andato a capo lascia un vuoto a destra: il fumetto si stringe sulla riga più lunga
+    e.talk.style.maxWidth = max + 'px';
+    range.selectNodeContents(e.txt);
+    const css = getComputedStyle(e.talk),
+      sides = ['paddingLeft', 'paddingRight', 'borderLeftWidth', 'borderRightWidth'].reduce((n, k) => n + parseFloat(css[k]), 0);
+    return Math.min(max, Math.ceil(Math.max(range.getBoundingClientRect().width, e.duo.offsetWidth) + sides) + 1);
   },
   crowd(a, to) {
     // ciò che il fumetto non deve coprire: [riquadro, quanto pesa, la coda può passarci sopra]
@@ -2770,8 +2790,8 @@ const hud = {
       for (const u of [0.5, 0.3, 0.7, 0.13, 0.87, -0.08, 1.08, -0.25, 1.25]) list.push([e.px - w * u, head[1] - gap - h]);
     for (const v of [0.1, 0.35, 0.6, 0.85, 1.1]) list.push([head[0] - 13 - w, mid - h * v], [head[2] + 13, mid - h * v]);
     return list.map(([x, y]) => {
-      const l = lim(x, 5, this.w - w - 5),
-        t = lim(y, 5, this.h - h - 5);
+      const l = clamp(x, 5, this.w - w - 5),
+        t = clamp(y, 5, this.h - h - 5);
       return [l, t, l + w, t + h];
     });
   },
@@ -2784,12 +2804,12 @@ const hud = {
       mid = (head[1] + head[3]) / 2;
     if (gapY > 3)
       for (const d of [0, -14, 14, -34, 34, -58, 58]) {
-        const x = lim(e.px + d, b[0] + 18, b[2] - 18),
+        const x = clamp(e.px + d, b[0] + 18, b[2] - 18),
           lean = Math.abs(x - e.px) / (gapY + 4);
         out.push({
           p: [
             [x - 7, b[3] - 2],
-            [e.px + lim(x - e.px, -5, 5), head[1] - 2],
+            [e.px + clamp(x - e.px, -5, 5), head[1] - 2],
             [x + 7, b[3] - 2],
           ],
           c: gapY * 2 + Math.abs(x - e.px) + (lean > 1 ? lean * 250 : 0),
@@ -2798,7 +2818,7 @@ const hud = {
     if (left > 5 || right > 5)
       for (const d of [0, -12, 12]) {
         const x = left > 5 ? b[2] - 2 : b[0] + 2,
-          y = lim(mid + d, b[1] + 15, b[3] - 15),
+          y = clamp(mid + d, b[1] + 15, b[3] - 15),
           gap = Math.max(left, right),
           lean = Math.abs(y - mid) / gap;
         out.push({
@@ -2883,7 +2903,7 @@ function refresh(id) {
     paintTalk(a, e);
     if (!e.spot && hud.w) hud.placeTalk(a);
   } else {
-    if (e.spot) for (const o of ORDER) hud.ghost(hud.el[o], 'coda', false);
+    if (e.spot) for (const o of ORDER) hud.ghost(hud.el[o], 'coda-' + id, false);
     e.said = e.spot = null;
   }
   e.bub.style.zIndex = b === 'talk' ? 3 : b === 'ask' ? 2 : 1;
@@ -2986,7 +3006,7 @@ function noteTalk(from, to, text) {
 }
 const clock = (t) => new Date(t).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
 function renderFeed() {
-  const n = lim(hud.rows, 0, PASS_MAX),
+  const n = clamp(hud.rows, 0, PASS_MAX),
     list = passes.slice(-n).reverse(),
     box = $('#feed');
   box.hidden = n < 1 || (!passes.length && !hud.stack); // se manca il posto sparisce, non copre la stanza
@@ -3101,7 +3121,7 @@ const store = {
 async function api(url, data) {
   // '' se è andata bene, altrimenti la frase da mostrare
   try {
-    const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(data) });
+    const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(data), signal: AbortSignal.timeout(15000) });
     if (r.ok) return '';
     const j = await r.json().catch(() => ({}));
     return j.error || 'Errore ' + r.status;
@@ -3118,7 +3138,11 @@ function toEnd(id) {
   $('.down', PANEL[id]).hidden = true;
 }
 const logSize = new ResizeObserver((list) => {
-  for (const { target: box } of list) if (box._end) box.scrollTop = box.scrollHeight;
+  for (const { target: box } of list) {
+    box._h = box.clientHeight;
+    box._w = box.clientWidth;
+    if (box._end) box.scrollTop = box.scrollHeight;
+  }
 });
 function tell(id, text, soft) {
   // avviso accanto alla casella di testo
@@ -3146,7 +3170,7 @@ function makePanel(id) {
   ta.setAttribute('aria-label', `Messaggio ${WHO[id].a}`);
   const autosize = () => {
     ta.style.height = 'auto';
-    ta.style.height = lim(ta.scrollHeight + 3, mqSmall.matches ? 44 : 42, 126) + 'px';
+    ta.style.height = clamp(ta.scrollHeight + 3, mqSmall.matches ? 44 : 42, 126) + 'px';
   };
   let sending = false;
   const send = async (text) => {
@@ -3183,7 +3207,10 @@ function makePanel(id) {
     };
   });
   const act = (b, url, extra) => {
-    b.onclick = async () => tell(id, await api(url, { role: id, ...extra }));
+    b.onclick = async () => {
+      if (performance.now() - (el._swap || -1e3) < 600) return; // «Nuova» e «Ferma» si danno il cambio nello stesso posto: il doppio clic non deve premere l'altro
+      tell(id, await api(url, { role: id, ...extra }));
+    };
   };
   act($('[data-act=stop]', el), '/api/stop');
   act($('[data-act=new]', el), '/api/new', { handoff: true });
@@ -3196,7 +3223,11 @@ function makePanel(id) {
   log._end = true;
   logSize.observe(log);
   log.addEventListener('scroll', () => {
-    if (!log.clientHeight) return;
+    const { clientHeight: h, clientWidth: w } = log,
+      same = h === log._h && w === log._w;
+    log._h = h;
+    log._w = w;
+    if (!h || !same) return; // lo ha spostato il cambio di misura (tastiera, rotazione), non chi legge
     log._end = atEnd(log);
     if (log._end) $('.down', el).hidden = true;
   });
@@ -3428,16 +3459,27 @@ function renderRole(r, first) {
   $('select', el).value = r.modelPick;
   paintStats(el, r);
   $('.warn', el).classList.toggle('show', !!r.warn);
+  const btn = document.activeElement?.closest?.('button'),
+    had = btn && el.contains(btn); // il pulsante appena premuto sta per sparire o spegnersi: il fuoco resta nella chat
   $('button.primary', el).disabled = r.busy;
-  $('[data-act=stop]', el).hidden = !r.busy;
-  $('[data-act=new]', el).hidden = r.busy || active; // chi lavora per il Capo si ferma dalla chat del Capo
+  const stop = $('[data-act=stop]', el),
+    fresh = $('[data-act=new]', el),
+    was = [stop.hidden, fresh.hidden].join();
+  stop.hidden = !r.busy;
+  fresh.hidden = r.busy || active; // chi lavora per il Capo si ferma dalla chat del Capo
+  if (old && was !== [stop.hidden, fresh.hidden].join()) el._swap = performance.now();
+  if (had && (btn.hidden || btn.disabled)) (mqTouch.matches ? el : $('textarea', el)).focus({ preventScroll: true });
   $('.quick', el).classList.toggle('show', !!r.asks && !r.busy);
   const waiting = !!r.asks && !active,
     last = $$('.e.say', el).at(-1);
   for (const e of $$('.e.ask', el)) if (e !== last || !waiting) e.classList.remove('ask');
   if (waiting) last?.classList.add('ask'); // la domanda si riconosce a colpo d'occhio
   if (!active) clearLive(r.id);
-  if (old && old.busy !== r.busy && $('.perr', el).classList.contains('soft')) tell(r.id, '');
+  if (old?.busy && !r.busy) {
+    // «aspetta che finisca» vale solo finché qualcuno lavora
+    const free = !Object.values(roles).some((x) => x.busy);
+    for (const id of ORDER) if (id === r.id || free) tell(id, '');
+  }
   let out = 0,
     cr = 0;
   for (const x of Object.values(roles)) {
@@ -3499,7 +3541,9 @@ const ENTRY = {
     rich(p, noTag(e.text));
   },
   blocked: (p, e) => {
-    const [what, ...why] = e.text.split('\n');
+    const cut = e.text.lastIndexOf('\n'), // l'ultima riga è la spiegazione: il comando può averne più d'una
+      what = cut < 0 ? e.text : e.text.slice(0, cut),
+      why = cut < 0 ? [] : [e.text.slice(cut + 1)];
     title(p, 'lock', 'Manca il permesso');
     mk('code', '', mk('p', '', p), what);
     if (why.length)
@@ -3518,7 +3562,7 @@ const ENTRY = {
     mk('p', '', p, e.text);
   },
 };
-function addLog(id, e) {
+function addLog(id, e, bulk) {
   const el = PANEL[id],
     box = $('.log', el),
     prev = box.lastElementChild;
@@ -3531,6 +3575,7 @@ function addLog(id, e) {
   p._text = e.text;
   box.append(p);
   while (box.children.length > 300) box.firstChild.remove();
+  if (bulk) return;
   if (box._end) box.scrollTop = box.scrollHeight;
   else $('.down', el).hidden = false;
 }
@@ -3547,7 +3592,7 @@ function renderUse(sel, name, auto, manual) {
     known = typeof v === 'number',
     e = $(sel);
   $('b', e).textContent = known ? Math.round(v) + '%' : '?';
-  $('i', e).style.setProperty('--v', known ? lim(v / 100, 0.02, 1) : 0);
+  $('i', e).style.setProperty('--v', known ? clamp(v / 100, 0.02, 1) : 0);
   $('i', e).style.setProperty('--lv', LEVEL(v));
   e.title = !known
     ? `${name}: compare dopo il primo messaggio`
@@ -3608,25 +3653,37 @@ function restore(s) {
       up = box._end ? null : box.scrollHeight - box.scrollTop; // chi stava rileggendo resta dov'era
     box.textContent = '';
     clearLive(id);
+    tell(id, '');
     for (const e of s.roles[id].log) {
-      addLog(id, e);
+      addLog(id, e, true);
       const h = handoff(id, e);
       if (h) (addPass(h[1], h[2], h[3], e.t) || {}).said = true;
     }
     renderRole(s.roles[id], true);
     if (up == null) toEnd(id);
-    else box.scrollTop = box.scrollHeight - up;
+    else {
+      box.scrollTop = box.scrollHeight - up;
+      $('.down', PANEL[id]).hidden = false;
+    }
   }
   renderGlobal(s);
   renderFeed();
   $('#err').textContent = '';
 }
-let es, retry;
+let es,
+  retry,
+  alive = 0; // ultimo segno di vita del server: 0 finché non arriva il primo colpo
 function connect() {
   clearTimeout(retry);
   es?.close();
   es = new EventSource('/events');
-  const on = (name, f) => es.addEventListener(name, (ev) => f(JSON.parse(ev.data)));
+  if (alive) alive = Date.now();
+  const on = (name, f) =>
+    es.addEventListener(name, (ev) => {
+      if (alive) alive = Date.now();
+      f(JSON.parse(ev.data));
+    });
+  on('ping', () => (alive = Date.now())); // il server batte un colpo ogni 20 secondi
   on('snapshot', restore);
   on('global', renderGlobal);
   on('role', (r) => renderRole(r));
@@ -3668,6 +3725,11 @@ document.addEventListener('visibilitychange', () => {
 });
 setInterval(() => {
   if (!document.hidden && Date.now() - beat > 45000) connect();
+  else if (!document.hidden && alive && Date.now() - alive > 50000) {
+    // la linea è aperta ma il server tace: computer addormentato o senza corrente
+    setLink(false);
+    connect();
+  }
   beat = Date.now();
 }, 10000);
 addEventListener('pageshow', (ev) => ev.persisted && connect());
