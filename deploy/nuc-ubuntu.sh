@@ -2,10 +2,11 @@
 # Ufficio agenti sempre acceso su un NUC Ubuntu/Debian.
 # Uso: bash nuc-ubuntu.sh [cartella-progetti] [branch]
 # Esempio: bash nuc-ubuntu.sh ~/progetti main
+# Rilancialo quando vuoi per aggiornare: scarica l'ultima versione e riavvia il servizio.
 set -euo pipefail
 
 PROGETTI="$(realpath -m "${1:-$HOME/progetti}")"
-BRANCH="${2:-claude/serene-goodall-hoj9oo}"
+BRANCH="${2:-main}"
 REPO_DIR="$HOME/Claude-skill-for-token"
 NPM_PREFIX="$HOME/.npm-global"
 
@@ -25,7 +26,8 @@ npm config set prefix "$NPM_PREFIX"
 export PATH="$NPM_PREFIX/bin:$PATH"
 grep -q '.npm-global/bin' "$HOME/.bashrc" || echo 'export PATH="$HOME/.npm-global/bin:$PATH"' >> "$HOME/.bashrc"
 command -v claude >/dev/null || npm install -g @anthropic-ai/claude-code
-claude --version
+CLAUDE_BIN="$(command -v claude)"   # può essere già installato altrove, per esempio in ~/.local/bin
+"$CLAUDE_BIN" --version
 
 echo "== 3/4 Repo ($BRANCH), agenti e skill"
 if [ -d "$REPO_DIR/.git" ]; then
@@ -49,8 +51,8 @@ Wants=network-online.target
 User=$USER
 WorkingDirectory=$REPO_DIR
 Environment=HOME=$HOME
-Environment=PATH=$NPM_PREFIX/bin:/usr/local/bin:/usr/bin:/bin
-Environment=CLAUDE_BIN=$NPM_PREFIX/bin/claude
+Environment=PATH=$(dirname "$CLAUDE_BIN"):$NPM_PREFIX/bin:/usr/local/bin:/usr/bin:/bin
+Environment=CLAUDE_BIN=$CLAUDE_BIN
 EnvironmentFile=-/etc/ufficio-agenti.env
 ExecStart=$(command -v node) $REPO_DIR/dashboard/server.mjs "$PROGETTI"
 Restart=always
@@ -60,7 +62,8 @@ RestartSec=5
 WantedBy=multi-user.target
 UNIT
 sudo systemctl daemon-reload
-sudo systemctl enable --now ufficio-agenti
+sudo systemctl enable ufficio-agenti
+sudo systemctl restart ufficio-agenti   # restart e non start: se era già acceso deve caricare la versione nuova
 sleep 2
 systemctl --no-pager --lines=3 status ufficio-agenti || true
 

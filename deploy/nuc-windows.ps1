@@ -3,7 +3,7 @@
 #   powershell -ExecutionPolicy Bypass -File .\nuc-windows.ps1 -Progetti "C:\Users\TUO_NOME\progetti"
 param(
   [string]$Progetti = "$env:USERPROFILE\progetti",
-  [string]$Branch = 'claude/serene-goodall-hoj9oo'
+  [string]$Branch = 'main'
 )
 $ErrorActionPreference = 'Stop'
 $RepoDir = Join-Path $env:USERPROFILE 'Claude-skill-for-token'
@@ -19,15 +19,20 @@ Start-Service sshd
 
 Write-Host '== 2/4 Claude Code'
 if (-not (Get-Command claude -ErrorAction SilentlyContinue)) { npm install -g @anthropic-ai/claude-code; Refresh-Path }
-$Claude = (Get-Command claude).Source
+# non il .ps1 che npm mette accanto: il server avvia claude da cmd.exe
+$Claude = (Get-Command claude.exe, claude.cmd -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1).Source
+if (-not $Claude) { throw 'Claude Code non trovato nel PATH: chiudi e riapri PowerShell, poi rilancia lo script.' }
 & $Claude --version
 
 Write-Host "== 3/4 Repo ($Branch), agenti e skill"
 if (Test-Path (Join-Path $RepoDir '.git')) {
   git -C $RepoDir fetch origin $Branch
+  if ($LASTEXITCODE) { throw 'Aggiornamento non riuscito: controlla la connessione.' }
   git -C $RepoDir checkout -B $Branch "origin/$Branch"
+  if ($LASTEXITCODE) { throw "Aggiornamento non riuscito: ci sono modifiche locali in $RepoDir." }
 } else {
   git clone -b $Branch https://github.com/dd-ttt/Claude-skill-for-token.git $RepoDir
+  if ($LASTEXITCODE) { throw 'Download non riuscito.' }
 }
 & powershell -ExecutionPolicy Bypass -File (Join-Path $RepoDir 'install.ps1')
 New-Item -ItemType Directory -Force $Progetti | Out-Null
@@ -49,6 +54,9 @@ $action    = New-ScheduledTaskAction -Execute 'cmd.exe' -Argument "/c `"$Launche
 $trigger   = New-ScheduledTaskTrigger -AtStartup
 $principal = New-ScheduledTaskPrincipal -UserId "$env:USERDOMAIN\$env:USERNAME" -LogonType S4U -RunLevel Limited
 $settings  = New-ScheduledTaskSettingsSet -ExecutionTimeLimit ([TimeSpan]::Zero) -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
+# Se la dashboard era già accesa va fermata, altrimenti resterebbe in funzione la versione vecchia
+if (Get-ScheduledTask -TaskName 'UfficioAgenti' -ErrorAction SilentlyContinue) { Stop-ScheduledTask -TaskName 'UfficioAgenti' }
+Get-CimInstance Win32_Process -Filter "Name = 'node.exe'" | Where-Object { $_.CommandLine -like '*dashboard\server.mjs*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
 Register-ScheduledTask -TaskName 'UfficioAgenti' -Action $action -Trigger $trigger -Principal $principal -Settings $settings -Force | Out-Null
 Start-ScheduledTask -TaskName 'UfficioAgenti'
 
