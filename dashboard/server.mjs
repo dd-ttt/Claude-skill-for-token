@@ -1,5 +1,6 @@
 // Ufficio agenti: dashboard locale per il team di mini-Claude.
 // Zero dipendenze: Node >= 18. Avvio: node dashboard/server.mjs "C:\percorso\progetto"
+// Prova senza consumare token (agenti simulati): node dashboard/server.mjs --demo
 import http from 'node:http';
 import { spawn, execFileSync } from 'node:child_process';
 import { readFileSync, existsSync, statSync } from 'node:fs';
@@ -12,7 +13,8 @@ const cfgPath = path.join(DIR, 'config.json');
 const CFG = { port: 4317, permissionMode: 'acceptEdits', allowedTools: [], warnTurns: 15, warnCacheRead: 150000,
   ...(existsSync(cfgPath) ? JSON.parse(readFileSync(cfgPath, 'utf8')) : {}) };
 const PORT = Number(process.env.PORT || CFG.port);
-const WORKSPACE = path.resolve(process.argv[2] || process.cwd());
+const DEMO = process.argv.includes('--demo');
+const WORKSPACE = path.resolve(process.argv.slice(2).find((a) => !a.startsWith('--')) || process.cwd());
 if (!existsSync(WORKSPACE) || !statSync(WORKSPACE).isDirectory()) { console.error(`Cartella non trovata: ${WORKSPACE}`); process.exit(1); }
 
 const ROLES = {
@@ -28,10 +30,10 @@ const SAFE_TOOL = /^[\w.:*() /-]+$/;
 const MAX_LOG = 300;
 
 // ---------- stato ----------
-const state = { workspace: WORKSPACE, limits: { manual: { day: null, week: null }, auto: { fiveHour: null, sevenDay: null } }, mode: 'MEDIA', roles: {} };
+const state = { workspace: WORKSPACE, demo: DEMO, limits: { manual: { day: null, week: null }, auto: { fiveHour: null, sevenDay: null } }, mode: 'MEDIA', roles: {} };
 for (const [id, r] of Object.entries(ROLES)) {
   state.roles[id] = { id, label: r.label, agent: r.agent, status: 'idle', model: r.defModel('MEDIA'), modelPick: 'auto',
-    sessionId: null, turns: 0, warn: false, busy: false, asks: false,
+    sessionId: null, turns: 0, warn: false, busy: false, asks: false, failed: false, tool: null,
     tokens: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, lastCacheRead: 0 }, costUsd: 0, log: [] };
 }
 const procs = {}; // role -> child process (canale diretto o team del Capo)
@@ -52,22 +54,35 @@ function limitsPrefix() {
 
 // ---------- SSE ----------
 const clients = new Set();
+setInterval(() => { for (const c of clients) c.write(': ping\n\n'); }, 20_000).unref(); // tiene viva la connessione attraverso i proxy
 function send(type, data) { const msg = `event: ${type}\ndata: ${JSON.stringify(data)}\n\n`; for (const c of clients) c.write(msg); }
 function pushRole(id) { const r = state.roles[id]; const { log, ...rest } = r; send('role', rest); }
-function pushGlobal() { state.mode = computeMode(); send('global', { limits: state.limits, mode: state.mode, workspace: WORKSPACE }); }
+function pushGlobal() { state.mode = computeMode(); send('global', { limits: state.limits, mode: state.mode, workspace: WORKSPACE, demo: DEMO }); }
 function log(id, kind, text, extra = {}) {
   const r = state.roles[id]; if (!r || !text) return;
   const entry = { t: Date.now(), kind, text: String(text).trim().slice(0, 4000), ...extra };
   r.log.push(entry); if (r.log.length > MAX_LOG) r.log.shift();
   send('log', { role: id, entry });
 }
-function setStatus(id, status) { const r = state.roles[id]; if (r && r.status !== status) { r.status = status; pushRole(id); } }
+// tool: { name, text } dello strumento in uso, null quando non ne usa
+function setStatus(id, status, tool = null) {
+  const r = state.roles[id]; if (!r || (r.status === status && r.tool?.text === tool?.text)) return;
+  r.status = status; r.tool = tool; pushRole(id);
+}
 
 // Un turno che finisce con una domanda o una richiesta di conferma accende la bolla (?) nell'Ufficio virtuale.
+// Codice e testo tra virgolette non contano: un "perché?" citato non è una domanda per Davide.
 function isQuestion(text) {
-  const tail = String(text || '').trim().slice(-400);
-  const last = tail.split('\n').filter((l) => l.trim()).pop() || '';
-  return /\?\s*[*_`)"»\]]*\s*$/.test(last) || /(confermi|posso procedere|vuoi che|attendo (la tua )?conferma)/i.test(tail.slice(-200));
+  const tail = String(text || '').replace(/```[\s\S]*?(```|$)/g, ' ').replace(/`[^`\n]*`/g, ' ').replace(/"[^"\n]*"|«[^»\n]*»|“[^”\n]*”/g, ' ')
+    .trim().split('\n').filter((l) => l.trim()).slice(-3).join('\n').slice(-400);
+  return /\?(?=[\s*_)\]]|$)/.test(tail)
+    || /\b(confermi|autorizzi|preferisci|posso procedere|vuoi che|dimmi (se|quale|quali|come|cosa|quando)|fammi sapere|(attendo|aspetto) (la |una )?(tua )?(conferma|risposta|ok))\b/i.test(tail);
+}
+// Il risultato di un sotto-agente arriva avvolto in note tecniche di Claude Code: si tiene solo il rapporto.
+function cleanReport(txt) {
+  return txt.replace(/^\s*<tools-used-before-summary>[\s\S]*?<\/tools-used-before-summary>\s*/, '')
+    .replace(/^\s*\[Subagent hand-back\][\s\S]*?The report follows:\s*\n/, '')
+    .replace(/\n*agentId:[\s\S]*$/, '').replace(/^ {2}/gm, '').trim();
 }
 
 // ---------- avvio di claude ----------
@@ -97,15 +112,19 @@ function run(role, prompt, { onText } = {}) {
   if (tools.length) args.push('--allowedTools', ...tools);
   if (r.sessionId && UUID.test(r.sessionId)) args.push('--resume', r.sessionId);
 
-  const child = spawn(NEEDS_SHELL ? `"${CLAUDE}"` : CLAUDE, args.map(q), { cwd: WORKSPACE, shell: NEEDS_SHELL, windowsHide: true });
+  const child = DEMO
+    ? spawn(process.execPath, [path.join(DIR, 'demo-claude.mjs'), ...args], { cwd: WORKSPACE, windowsHide: true })
+    : spawn(NEEDS_SHELL ? `"${CLAUDE}"` : CLAUDE, args.map(q), { cwd: WORKSPACE, shell: NEEDS_SHELL, windowsHide: true });
   procs[role] = child;
-  r.busy = true; r.asks = false; r.model = model; r.status = 'avvio'; pushRole(role);
+  r.busy = true; r.asks = false; r.failed = false; r.stopped = false; r.model = model; r.status = 'avvio'; r.tool = null; pushRole(role);
+  child.stdin.on('error', () => {}); // se claude non parte, l'errore lo racconta child.on('error')
   child.stdin.end(prompt); // il testo passa da stdin: mai dalla riga di comando
 
   const toolToRole = new Map(); const seen = new Set(); const usageSeen = new Map(); const resultDone = new Set(); const touched = new Set([role]);
-  let lastText = ''; let stderr = '';
+  const toolUses = new Map(); // id strumento -> descrizione, per raccontare quelli bloccati
+  let lastText = ''; let stderr = ''; let spawnFailed = false;
   child.stderr.on('data', (d) => { stderr = (stderr + d).slice(-2000); });
-  child.on('error', (err) => { log(role, 'error', `Impossibile avviare "${CLAUDE}": ${err.message}`); });
+  child.on('error', (err) => { spawnFailed = true; log(role, 'error', `Impossibile avviare "${CLAUDE}": ${err.message}`); });
 
   readline.createInterface({ input: child.stdout }).on('line', (line) => {
     let e; try { e = JSON.parse(line); } catch { return; }
@@ -125,6 +144,15 @@ function run(role, prompt, { onText } = {}) {
     usageSeen.set(id, next);
     if (typeof cur.cacheRead === 'number' && cur.cacheRead > 0) wr.tokens.lastCacheRead = cur.cacheRead;
   }
+  const pending = (sub) => [...toolToRole].some(([id, s]) => !resultDone.has(id) && (!sub || s === sub));
+  function startTask(id, sub) { toolToRole.set(id, sub); touched.add(sub); if (state.roles[sub].status === 'idle') setStatus(sub, 'lavora'); }
+  function endTask(id, text) { // il risultato può arrivare due volte (notifica e tool_result): vale la prima
+    if (resultDone.has(id)) return; resultDone.add(id);
+    const sub = toolToRole.get(id); const clean = cleanReport(text || '') || 'Fatto.';
+    log(role, 'handoff-back', clean, { from: sub }); log(sub, 'done', clean);
+    if (!pending(sub)) setStatus(sub, 'idle');
+    if (!pending() && r.status === 'delega') setStatus(role, 'pensa');
+  }
   function handle(e) {
     const who = e.parent_tool_use_id ? toolToRole.get(e.parent_tool_use_id) : role;
     if (!who) return;
@@ -132,12 +160,9 @@ function run(role, prompt, { onText } = {}) {
       case 'system':
         if (e.subtype === 'init' && !e.parent_tool_use_id) { if (UUID.test(e.session_id || '')) r.sessionId = e.session_id; setStatus(role, 'lavora'); }
         if (e.subtype === 'task_started' && e.tool_use_id) {
-          const sub = BY_AGENT[e.subagent_type]; if (sub) { toolToRole.set(e.tool_use_id, sub); touched.add(sub); setStatus(sub, 'lavora'); }
+          const sub = BY_AGENT[e.subagent_type]; if (sub) startTask(e.tool_use_id, sub);
         }
-        if (e.subtype === 'task_notification' && toolToRole.has(e.tool_use_id) && !resultDone.has(e.tool_use_id)) {
-          resultDone.add(e.tool_use_id); const sub = toolToRole.get(e.tool_use_id);
-          log(role, 'handoff-back', e.summary, { from: sub }); log(sub, 'done', e.summary); setStatus(sub, 'idle');
-        }
+        if (e.subtype === 'task_notification' && toolToRole.has(e.tool_use_id)) endTask(e.tool_use_id, e.summary);
         break;
       case 'rate_limit_event': {
         const w = e.rate_limit_info?.unifiedWindows || {};
@@ -149,6 +174,7 @@ function run(role, prompt, { onText } = {}) {
         const ev = e.event || {};
         if (ev.type === 'message_start') { curMsg[who] = ev.message?.id; addUsage(who, ev.message?.id, ev.message?.usage); }
         else if (ev.type === 'message_delta') { addUsage(who, curMsg[who], ev.usage); pushRole(who); }
+        else if (ev.type === 'message_stop') { if (who === role && pending()) setStatus(role, 'delega'); }
         else if (ev.type === 'content_block_start') {
           const t = ev.content_block?.type;
           setStatus(who, t === 'thinking' ? 'pensa' : t === 'tool_use' ? 'usa strumenti' : 'scrive');
@@ -166,44 +192,53 @@ function run(role, prompt, { onText } = {}) {
         for (const b of m.content || []) {
           const key = `${m.id}|${b.id || b.type + (b.text || b.thinking || '').slice(0, 80)}`;
           if (seen.has(key)) continue; seen.add(key);
+          // i sotto-agenti non mandano stream_event: il loro stato si ricava dai messaggi interi
+          if (who !== role && b.type !== 'tool_use') setStatus(who, b.type === 'thinking' ? 'pensa' : 'scrive');
           if (b.type === 'text') { log(who, 'say', b.text); if (who === role) lastText = b.text; }
           else if (b.type === 'thinking' && b.thinking) log(who, 'think', b.thinking);
           else if (b.type === 'tool_use' && (b.name === 'Agent' || b.name === 'Task')) {
             const sub = BY_AGENT[b.input?.subagent_type];
             if (sub) {
-              toolToRole.set(b.id, sub); touched.add(sub);
+              startTask(b.id, sub);
               const sr = state.roles[sub]; sr.model = b.input?.model || ROLES[sub].defModel(state.mode);
               log(who, 'handoff-out', b.input?.description || b.input?.prompt, { to: sub });
-              log(sub, 'handoff-in', b.input?.prompt, { from: who }); setStatus(sub, 'lavora');
-            } else log(who, 'tool', toolSummary(b.name, b.input));
-          } else if (b.type === 'tool_use') log(who, 'tool', toolSummary(b.name, b.input));
+              log(sub, 'handoff-in', b.input?.prompt, { from: who }); setStatus(who, 'delega');
+            } else useTool(who, b);
+          } else if (b.type === 'tool_use') useTool(who, b);
         }
         pushRole(who); break;
       }
       case 'user': {
-        for (const b of e.message?.content || []) {
-          if (b.type !== 'tool_result' || !toolToRole.has(b.tool_use_id) || e.parent_tool_use_id || resultDone.has(b.tool_use_id)) continue;
+        for (const b of Array.isArray(e.message?.content) ? e.message.content : []) {
+          if (b.type !== 'tool_result') continue;
           const txt = Array.isArray(b.content) ? b.content.map((c) => c.text || '').join('\n') : String(b.content || '');
-          if (/^Async agent launched/i.test(txt)) continue;
-          resultDone.add(b.tool_use_id);
-          const clean = txt.replace(/\n*agentId:[\s\S]*$/, '').trim();
-          const sub = toolToRole.get(b.tool_use_id);
-          log(role, 'handoff-back', clean, { from: sub }); log(sub, 'done', clean); setStatus(sub, 'idle');
+          if (!e.parent_tool_use_id && toolToRole.has(b.tool_use_id)) { if (!/^Async agent launched/i.test(txt)) endTask(b.tool_use_id, txt); continue; }
+          const meta = (e.tool_result_meta || []).find((m) => m.id === b.tool_use_id);
+          if (b.is_error && (meta?.permission_decision?.decision === 'reject' || /requires? approval|haven't granted/i.test(txt)))
+            log(who, 'blocked', `${toolUses.get(b.tool_use_id) || 'Strumento'}\nManca il permesso: aggiungi una regola in allowedTools (dashboard/config.json).`);
+          if (state.roles[who].status !== 'idle') setStatus(who, 'pensa');
         }
         break;
       }
       case 'result':
-        if (!e.parent_tool_use_id) { r.costUsd += e.total_cost_usd || 0; }
+        if (!e.parent_tool_use_id) { r.costUsd += e.total_cost_usd || 0; if (pending()) setStatus(role, 'delega'); }
         break;
     }
+  }
+
+  function useTool(who, b) {
+    const text = toolSummary(b.name, b.input); toolUses.set(b.id, text);
+    log(who, 'tool', text); setStatus(who, 'usa strumenti', { name: b.name, text });
   }
 
   child.on('close', (code) => {
     delete procs[role]; r.busy = false; r.turns += 1;
     r.warn = r.turns >= CFG.warnTurns || r.tokens.lastCacheRead >= CFG.warnCacheRead;
-    r.asks = !onText && !code && isQuestion(lastText);
-    if (code && code !== 0) log(role, 'error', `claude è terminato con codice ${code}. ${stderr.trim().split('\n').slice(-3).join(' ')}`);
-    for (const id of touched) { state.roles[id].status = 'idle'; pushRole(id); }
+    r.asks = !onText && code === 0 && isQuestion(lastText);
+    r.failed = !r.stopped && code !== 0;
+    if (r.stopped) log(role, 'sys', 'Fermato.');
+    else if (r.failed && !spawnFailed) log(role, 'error', `claude è terminato con codice ${code}. ${stderr.trim().split('\n').slice(-3).join(' ')}`);
+    for (const id of touched) { state.roles[id].status = 'idle'; state.roles[id].tool = null; pushRole(id); }
     onText?.(lastText);
   });
 }
@@ -224,7 +259,7 @@ function newSession(role, withHandoff) {
   const r = state.roles[role];
   if (r.busy) return 'Questo ruolo sta lavorando.';
   const reset = (handoff) => {
-    r.sessionId = null; r.turns = 0; r.warn = false; r.asks = false; r.tokens.lastCacheRead = 0; r.pendingHandoff = handoff || null;
+    r.sessionId = null; r.turns = 0; r.warn = false; r.asks = false; r.failed = false; r.tokens.lastCacheRead = 0; r.pendingHandoff = handoff || null;
     log(role, 'sys', handoff ? 'Nuova sessione: il prossimo messaggio partirà con l\'handoff.' : 'Nuova sessione vuota.'); pushRole(role);
   };
   if (!withHandoff || !r.sessionId) { reset(null); return null; }
@@ -251,10 +286,10 @@ const allowedOrigins = new Set([`http://127.0.0.1:${PORT}`, `http://localhost:${
 http.createServer(async (req, res) => {
   const host = (req.headers.host || '').toLowerCase();
   if (!allowedHosts.has(host)) { res.writeHead(403).end(); return; } // contro DNS rebinding
-  if (req.method === 'GET' && req.url === '/') { res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }).end(readFileSync(INDEX)); return; }
+  if (req.method === 'GET' && req.url === '/') { res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache' }).end(readFileSync(INDEX)); return; }
   if (req.method === 'GET' && req.url === '/events') {
-    res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache', connection: 'keep-alive' });
-    res.write(`event: snapshot\ndata: ${JSON.stringify({ ...state, mode: computeMode() })}\n\n`);
+    res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache', connection: 'keep-alive', 'x-accel-buffering': 'no' });
+    res.write(`retry: 2000\nevent: snapshot\ndata: ${JSON.stringify({ ...state, mode: computeMode() })}\n\n`);
     clients.add(res); req.on('close', () => clients.delete(res)); return;
   }
   if (req.method === 'POST' && req.url.startsWith('/api/')) {
@@ -265,7 +300,7 @@ http.createServer(async (req, res) => {
     switch (req.url) {
       case '/api/send': err = !okRole || !String(b.text || '').trim() ? 'Richiesta non valida.' : sendTo(role, String(b.text)); break;
       case '/api/model': if (!okRole || !MODELS.has(b.model)) err = 'Modello non valido.'; else { state.roles[role].modelPick = b.model; pushRole(role); } break;
-      case '/api/stop': if (!okRole) err = 'Ruolo non valido.'; else procs[role]?.kill(); break;
+      case '/api/stop': if (!okRole) err = 'Ruolo non valido.'; else if (procs[role]) { state.roles[role].stopped = true; procs[role].kill(); } break;
       case '/api/new': err = !okRole ? 'Ruolo non valido.' : newSession(role, !!b.handoff); break;
       case '/api/limits': {
         const n = (v) => (v === '' || v == null ? null : Math.min(100, Math.max(0, Number(v))));
@@ -280,6 +315,6 @@ http.createServer(async (req, res) => {
   }
   res.writeHead(404).end();
 }).listen(PORT, '127.0.0.1', () => {
-  console.log(`Ufficio agenti: http://127.0.0.1:${PORT}  (progetto: ${WORKSPACE}, claude: ${CLAUDE})`);
+  console.log(`Ufficio agenti: http://127.0.0.1:${PORT}  (progetto: ${WORKSPACE}, claude: ${DEMO ? 'DEMO, agenti simulati' : CLAUDE})`);
   if (EXTRA_HOSTS.length) console.log(`Host extra ammessi: ${EXTRA_HOSTS.join(', ')}`);
 });
